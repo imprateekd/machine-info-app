@@ -1,5 +1,5 @@
 /* Machine Info - offline shell */
-const CACHE = 'machineinfo-v1';
+const CACHE = 'machineinfo-v2';
 const SHELL = ['./index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -15,14 +15,29 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const req = e.request;
-  // Never cache the form POST - it must always go to the network.
   if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  const isPage = req.mode === 'navigate' || url.pathname.endsWith('index.html') || url.pathname.endsWith('/');
+
+  // The page itself is network-first, so a new version appears as soon as there
+  // is a connection. Everything else stays cache-first for speed and offline use.
+  if (isPage) {
+    e.respondWith(
+      fetch(req).then(res => {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+        return res;
+      }).catch(() => caches.match(req).then(hit => hit || caches.match('./index.html')))
+    );
+    return;
+  }
 
   e.respondWith(
     caches.match(req).then(hit => hit || fetch(req).then(res => {
       const copy = res.clone();
       caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
       return res;
-    }).catch(() => caches.match('./index.html')))
+    }).catch(() => null))
   );
 });
