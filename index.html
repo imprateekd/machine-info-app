@@ -61,6 +61,22 @@
          background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .req{color:var(--red)}
+  input.unverified{border-color:rgba(217,164,65,.75);box-shadow:0 0 0 3px rgba(217,164,65,.14)}
+  .scanrow{display:flex;gap:8px}
+  .scanrow input{flex:1}
+  .scanbtn{font-family:var(--mono);font-size:12px;font-weight:600;padding:0 14px;border-radius:8px;
+    background:rgba(95,207,138,.12);color:var(--green);border:1px solid rgba(95,207,138,.45);
+    white-space:nowrap;cursor:pointer}
+  .scanbtn:disabled{opacity:.5}
+  .scanresult{display:none;margin-top:10px;border:1px solid var(--line-strong);border-radius:8px;
+    background:var(--surface);padding:10px 12px}
+  .scanresult.show{display:block}
+  .scanresult .hd{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+  .scanresult .raw{font-family:var(--mono);font-size:11px;line-height:1.5;color:var(--text-dim);
+    max-height:120px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+  .scanresult .pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .scanresult .pick button{font-family:var(--mono);font-size:12px;padding:6px 10px;border-radius:6px;
+    background:var(--surface-2);color:var(--green);border:1px solid rgba(95,207,138,.4)}
 
   .tabbtn{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:6px 11px;border-radius:20px;
     background:var(--surface);color:var(--text);border:1px solid var(--line-strong);cursor:pointer}
@@ -151,7 +167,16 @@
   <form id="form" autocomplete="off">
     <div class="field">
       <label>Serial Number <span class="req">*</span></label>
-      <input type="text" id="serial" autocapitalize="characters" required>
+      <div class="scanrow">
+        <input type="text" id="serial" autocapitalize="characters" required>
+        <button class="scanbtn" id="scanBtn" type="button">Scan</button>
+      </div>
+      <input type="file" id="scanInput" accept="image/*" capture="environment" hidden>
+      <div class="scanresult" id="scanResult">
+        <div class="hd">Text read from the label</div>
+        <div class="raw" id="scanRaw"></div>
+        <div class="pick" id="scanPick"></div>
+      </div>
     </div>
 
     <div class="field">
@@ -566,6 +591,157 @@ $('openSheet').addEventListener('click', () => { $('sheetview').classList.add('o
 $('closeSheetView').addEventListener('click', () => $('sheetview').classList.remove('open'));
 $('refreshSheet').addEventListener('click', loadSheet);
 $('svSearch').addEventListener('input', renderSheet);
+
+/* ============================================================ scan (OCR) */
+const TESS_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+
+function loadTesseract() {
+  return new Promise((resolve, reject) => {
+    if (window.Tesseract) return resolve();
+    const s = document.createElement('script');
+    s.src = TESS_CDN;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('could not load the OCR engine - check the connection'));
+    document.head.appendChild(s);
+  });
+}
+
+/* Labels are white text on black. Tesseract prefers the opposite, so the image
+   is grey-scaled, inverted when dark, and contrast-stretched before reading. */
+function preprocess(img) {
+  const maxW = 1800;
+  const scale = Math.min(1, maxW / img.width);
+  const w = Math.round(img.width * scale);
+  const h = Math.round(img.height * scale);
+
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, h);
+
+  const data = ctx.getImageData(0, 0, w, h);
+  const px = data.data;
+
+  let sum = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const g = (px[i] * 0.299 + px[i+1] * 0.587 + px[i+2] * 0.114);
+    px[i] = px[i+1] = px[i+2] = g;
+    sum += g;
+  }
+
+  const mean = sum / (px.length / 4);
+  const invert = mean < 128;
+
+  // contrast stretch around the mean
+  const k = 1.6;
+  for (let i = 0; i < px.length; i += 4) {
+    let g = px[i];
+    if (invert) g = 255 - g;
+    g = (g - 128) * k + 128;
+    g = g < 0 ? 0 : g > 255 ? 255 : g;
+    px[i] = px[i+1] = px[i+2] = g;
+  }
+
+  ctx.putImageData(data, 0, 0);
+  return c;
+}
+
+function extractSerial(text) {
+  const t = text.replace(/\s+/g, ' ');
+
+  // "Serial Number : PG019JGF" and the usual OCR variants
+  let m = t.match(/serial\s*(?:number|no\.?)?\s*[:;|\-]?\s*([A-Z0-9]{6,14})/i);
+  if (m) return m[1].toUpperCase();
+
+  // "S/N" style
+  m = t.match(/s\s*\/\s*n\s*[:;]?\s*([A-Z0-9]{6,14})/i);
+  if (m) return m[1].toUpperCase();
+
+  return '';
+}
+
+function candidates(text) {
+  const out = [];
+  const re = /\b[A-Z0-9]{7,12}\b/g;
+  let m;
+  while ((m = re.exec(text.toUpperCase())) !== null) {
+    const v = m[0];
+    if (/^\d+$/.test(v)) continue;                  // all digits: usually a date or model
+    if (!/[A-Z]/.test(v) || !/\d/.test(v)) continue;  // Lenovo serials mix letters and digits
+    if (out.indexOf(v) < 0) out.push(v);
+  }
+  return out.slice(0, 6);
+}
+
+async function scanImage(file) {
+  await loadTesseract();
+
+  const url = URL.createObjectURL(file);
+  const img = await new Promise((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = () => rej(new Error('could not read that image'));
+    i.src = url;
+  });
+
+  const canvas = preprocess(img);
+  const { data } = await Tesseract.recognize(canvas, 'eng');
+  URL.revokeObjectURL(url);
+  return data.text || '';
+}
+
+$('scanBtn').addEventListener('click', () => $('scanInput').click());
+
+$('scanInput').addEventListener('change', async ev => {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+
+  const btn = $('scanBtn');
+  btn.disabled = true;
+  btn.textContent = '…';
+  toast('Reading the label…');
+
+  try {
+    const text = await scanImage(file);
+    const serial = extractSerial(text);
+
+    const list = candidates(text);
+    const best = serial || list[0] || '';
+
+    $('scanRaw').textContent = text.trim().slice(0, 900) || '(nothing readable)';
+
+    // every candidate is offered, best first, so a misread character can be fixed
+    const all = best ? [best].concat(list.filter(v => v !== best)) : list;
+    $('scanPick').innerHTML = all
+      .map(v => '<button type="button" data-v="' + v + '">' + v + '</button>').join('');
+
+    if (best) {
+      $('serial').value = best;
+      $('serial').classList.add('unverified');
+      toast('Check the serial - OCR misreads characters', 'warn');
+    } else {
+      toast('Could not read it - try a closer photo of the serial row', 'warn');
+    }
+
+    $('scanResult').classList.add('show');
+  } catch (err) {
+    toast(err.message || 'scan failed', 'warn');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Scan';
+  }
+});
+
+$('scanPick').addEventListener('click', e => {
+  const b = e.target.closest('button[data-v]');
+  if (!b) return;
+  $('serial').value = b.getAttribute('data-v');
+  $('serial').classList.remove('unverified');
+  toast('Serial: ' + b.getAttribute('data-v'), 'ok');
+});
+
+$('serial').addEventListener('input', () => $('serial').classList.remove('unverified'));
 
 /* ============================================================ start */
 updateNet();
