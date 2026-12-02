@@ -49,17 +49,44 @@
 
   label{display:block;font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
   .field{margin-bottom:14px}
-  input[type=text],select,textarea{
+  input[type=text],input[type=search],select,textarea{
     width:100%;font-family:var(--mono);font-size:15px;color:var(--text);
     background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;
     padding:13px 12px;appearance:none;
   }
+  input[type=search]::-webkit-search-cancel-button{filter:invert(.6)}
   input:focus,select:focus,textarea:focus{outline:2px solid rgba(95,207,138,.5);outline-offset:1px;border-color:transparent}
   textarea{min-height:76px;resize:vertical;font-family:var(--sans)}
   select{background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
          background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .req{color:var(--red)}
+
+  .tabbtn{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:6px 11px;border-radius:20px;
+    background:var(--surface);color:var(--text);border:1px solid var(--line-strong);cursor:pointer}
+
+  /* sheet view */
+  .sheetview{position:fixed;inset:0;z-index:90;background:var(--bg);display:none;overflow:auto;
+    padding:0 0 calc(24px + var(--pad))}
+  .sheetview.open{display:block}
+  .sheetview .svhead{position:sticky;top:0;z-index:2;background:rgba(10,13,11,.96);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);padding:12px 14px;display:flex;align-items:center;gap:10px}
+  .sheetview h2{font-family:var(--mono);font-size:13px;letter-spacing:.08em;margin:0;flex:1;color:var(--green)}
+  .sheetview .svbody{padding:14px}
+  .svstat{font-family:var(--mono);font-size:11px;color:var(--dim);margin-bottom:12px;display:flex;align-items:center;gap:7px}
+  .svkpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .svkpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px}
+  .svkpi b{display:block;font-family:var(--mono);font-size:19px;color:#f2f2f2;font-weight:600}
+  .svkpi span{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+  .svfilters{display:flex;gap:8px;margin-bottom:10px}
+  .svfilters input{flex:1}
+  .svtable{width:100%;border-collapse:collapse;font-size:12px}
+  .svtable th{text-align:left;font-family:var(--mono);font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--dim);font-weight:500;padding:8px 6px;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+  .svtable td{padding:9px 6px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+  .svtable .mono{font-family:var(--mono)}
+  .svempty{color:var(--dim);font-size:13px;text-align:center;padding:34px 0}
+  .svnote{font-size:11.5px;color:var(--dim);line-height:1.6;margin-top:12px}
 
   .actions{position:fixed;left:0;right:0;bottom:0;z-index:30;
     background:linear-gradient(180deg,rgba(10,13,11,0),rgba(10,13,11,.96) 22%);
@@ -114,6 +141,7 @@
   <header>
     <h1>MACHINE <b>INFO</b></h1>
     <span class="net" id="net">checking…</span>
+    <button class="tabbtn" id="openSheet" type="button">Sheet</button>
   </header>
 
   <div class="banner" id="banner">
@@ -189,6 +217,31 @@
 
 <div class="toast" id="toast"></div>
 
+<div class="sheetview" id="sheetview">
+  <div class="svhead">
+    <h2>SHEET</h2>
+    <button class="tabbtn" id="refreshSheet" type="button">Refresh</button>
+    <button class="tabbtn" id="closeSheetView" type="button">Close</button>
+  </div>
+  <div class="svbody">
+    <div class="svstat"><span class="dot snapshot" id="svdot"></span><span id="svstatus">not loaded</span></div>
+    <div class="svkpis">
+      <div class="svkpi"><b id="svTotal">—</b><span>systems</span></div>
+      <div class="svkpi"><b id="svHalls">—</b><span>halls</span></div>
+      <div class="svkpi"><b id="svWork">—</b><span>working</span></div>
+    </div>
+    <div class="svfilters">
+      <input type="search" id="svSearch" placeholder="search serial or host…">
+    </div>
+    <table class="svtable">
+      <thead><tr><th>Time</th><th>Hall</th><th>Serial</th><th>Host</th><th>Cond</th></tr></thead>
+      <tbody id="svBody"></tbody>
+    </table>
+    <div class="svempty" id="svEmpty" style="display:none">Nothing to show yet.</div>
+    <p class="svnote" id="svNote"></p>
+  </div>
+</div>
+
 <div class="sheet" id="sheet">
   <div class="panel">
     <h2>QUEUE</h2>
@@ -231,6 +284,10 @@ const CHOICES = {
 };
 
 const OTHER = '__other__';
+
+/* Paste the Apps Script web-app URL here to enable the Sheet tab.
+   Deploy: Apps Script -> Deploy -> New deployment -> Web app -> Anyone */
+const SHEET_URL = '';
 const KEY = 'machineinfo.queue.v1';
 const CUSTOM_KEY = 'machineinfo.custom.v1';
 const RETRY_MS = 20000;
@@ -442,6 +499,73 @@ $('queueBtn').addEventListener('click', () => { renderQueue(); $('sheet').classL
 $('closeSheet').addEventListener('click', () => $('sheet').classList.remove('open'));
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').classList.remove('open'); });
 $('syncNow').addEventListener('click', () => { sync(); toast('Trying to send…'); });
+
+/* ============================================================ sheet view */
+let sheetRows = [];
+
+function setSv(kind, text) {
+  $('svdot').className = 'dot' + (kind === 'live' ? '' : ' ' + kind);
+  $('svstatus').textContent = text;
+}
+
+function renderSheet() {
+  const q = $('svSearch').value.trim().toLowerCase();
+  let rows = sheetRows.slice();
+  if (q) rows = rows.filter(r =>
+    String(r['Serial Number'] || '').toLowerCase().includes(q) ||
+    String(r['Host Name'] || '').toLowerCase().includes(q));
+
+  rows.sort((a, b) => new Date(b['Timestamp'] || 0) - new Date(a['Timestamp'] || 0));
+
+  $('svTotal').textContent = sheetRows.length;
+  const halls = new Set(sheetRows.map(r => r['Hall Number']).filter(Boolean));
+  $('svHalls').textContent = halls.size;
+  $('svWork').textContent = sheetRows.filter(r => (r['Condition'] || '').toLowerCase() === 'working').length;
+
+  const shown = rows.slice(0, 60);
+  $('svEmpty').style.display = shown.length ? 'none' : '';
+
+  $('svBody').innerHTML = shown.map(r => {
+    const ts = String(r['Timestamp'] || '');
+    const m = ts.match(/\d{1,2}\/\d{1,2}\/\d{4}\s+(\d{1,2}:\d{2})/);
+    const time = m ? m[1] : ts.slice(0, 16);
+    const cond = (r['Condition'] || '').toLowerCase();
+    const cls = cond === 'working' ? 'ok' : cond === 'not working' ? 'bad' : 'unk';
+    return '<tr>' +
+      '<td class="mono muted">' + time + '</td>' +
+      '<td>' + (r['Hall Number'] || '—') + '</td>' +
+      '<td class="mono">' + (r['Serial Number'] || '—') + '</td>' +
+      '<td class="mono">' + (r['Host Name'] || '—') + '</td>' +
+      '<td><span class="cond ' + cls + '"><i></i>' + (r['Condition'] || '—') + '</span></td>' +
+    '</tr>';
+  }).join('');
+}
+
+async function loadSheet() {
+  if (!SHEET_URL) {
+    setSv('snapshot', 'no URL set');
+    $('svNote').textContent = 'Add your Apps Script web-app URL to SHEET_URL at the top of index.html to see the sheet here.';
+    return;
+  }
+  setSv('snapshot', 'loading…');
+  try {
+    const res = await fetch(SHEET_URL + (SHEET_URL.includes('?') ? '&' : '?') + 't=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    sheetRows = data.rows || [];
+    setSv('live', 'updated ' + new Date().toLocaleTimeString());
+    $('svNote').textContent = sheetRows.length + ' rows · tap Refresh to reload';
+    renderSheet();
+  } catch (err) {
+    setSv('err', 'cannot load · ' + err.message);
+  }
+}
+
+$('openSheet').addEventListener('click', () => { $('sheetview').classList.add('open'); loadSheet(); });
+$('closeSheetView').addEventListener('click', () => $('sheetview').classList.remove('open'));
+$('refreshSheet').addEventListener('click', loadSheet);
+$('svSearch').addEventListener('input', renderSheet);
 
 /* ============================================================ start */
 updateNet();
