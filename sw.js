@@ -1,5 +1,5 @@
 /* Machine Info - offline shell */
-const CACHE = 'machineinfo-v2';
+const CACHE = 'machineinfo-v3';
 const SHELL = ['./index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -18,6 +18,12 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
+
+  // Anything not on this origin is none of the service worker's business.
+  // Intercepting the call to Google's script endpoint broke it: the response
+  // came back as a failed fetch even though the endpoint sends CORS headers.
+  if (url.origin !== self.location.origin) return;
+
   const isPage = req.mode === 'navigate' || url.pathname.endsWith('index.html') || url.pathname.endsWith('/');
 
   // The page itself is network-first, so a new version appears as soon as there
