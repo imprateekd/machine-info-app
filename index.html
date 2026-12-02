@@ -232,31 +232,53 @@ const CHOICES = {
 
 const OTHER = '__other__';
 const KEY = 'machineinfo.queue.v1';
+const CUSTOM_KEY = 'machineinfo.custom.v1';
 const RETRY_MS = 20000;
 
 /* ============================================================ state */
 let queue = [];
 try { queue = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { queue = []; }
 
+/* Values typed into an "Other" box, remembered per field so they stay in the
+   dropdown next time the app is opened. */
+let custom = {};
+try { custom = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '{}'); } catch (e) { custom = {}; }
+const saveCustom = () => localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
+
 const $ = id => document.getElementById(id);
 const save = () => localStorage.setItem(KEY, JSON.stringify(queue));
 
 /* ============================================================ build selects */
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+
+function optionsFor(id) {
+  const base = CHOICES[id] || [];
+  const extra = (custom[id] || []).filter(v => !base.some(b => b.toLowerCase() === v.toLowerCase()));
+  return base.concat(extra);
+}
+
 function fillSelect(id, options, withOther) {
   const sel = $(id);
+  const keep = sel.value;
   sel.innerHTML = '<option value="">—</option>' +
-    options.map(o => '<option>' + o.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</option>').join('') +
+    optionsFor(id).map(o => '<option>' + esc(o) + '</option>').join('') +
     (withOther ? '<option value="' + OTHER + '">Other…</option>' : '');
+  if (keep) sel.value = keep;
+
   sel.addEventListener('change', () => {
-    if (sel.value === OTHER) {
-      const typed = prompt('Enter a new value:');
-      if (typed && typed.trim()) {
-        sel.insertAdjacentHTML('beforeend', '<option>' + typed.trim().replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</option>');
-        sel.value = typed.trim();
-      } else {
-        sel.value = '';
-      }
+    if (sel.value !== OTHER) return;
+
+    const typed = (prompt('Enter a new value:') || '').trim();
+    if (!typed) { sel.value = ''; return; }
+
+    // remember it so it is still in the list next time the app opens
+    const already = optionsFor(id).some(v => v.toLowerCase() === typed.toLowerCase());
+    if (!already) {
+      custom[id] = (custom[id] || []).concat(typed);
+      saveCustom();
+      fillSelect(id, CHOICES[id], true);
     }
+    sel.value = typed;
   });
 }
 
