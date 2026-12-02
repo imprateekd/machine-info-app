@@ -82,6 +82,20 @@
     background:var(--surface);color:var(--text);border:1px solid var(--line-strong);cursor:pointer}
 
   /* sheet view */
+  .cropview{position:fixed;inset:0;z-index:95;background:#000;display:none;flex-direction:column}
+  .cropview.open{display:flex}
+  .cvhead{display:flex;align-items:center;gap:10px;padding:12px 14px;background:rgba(10,13,11,.96);
+    border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--green)}
+  .cvhead span{flex:1}
+  .cvstage{position:relative;flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none}
+  .cvstage img{max-width:100%;max-height:100%;display:block;user-select:none;-webkit-user-drag:none}
+  .cvbox{position:absolute;border:2px solid var(--green);border-radius:4px;
+    box-shadow:0 0 0 9999px rgba(0,0,0,.55);cursor:move}
+  .cvfoot{padding:14px 14px calc(16px + var(--pad));background:rgba(10,13,11,.98);border-top:1px solid var(--line)}
+  .cvhint{font-size:12.5px;color:var(--dim);margin:0 0 12px;line-height:1.5}
+  .cvhint b{color:var(--text)}
+  .cvfoot .primary{width:100%}
+
   .sheetview{position:fixed;inset:0;z-index:90;background:var(--bg);display:none;overflow:auto;
     padding:0 0 calc(24px + var(--pad))}
   .sheetview.open{display:block}
@@ -264,6 +278,21 @@
     </table>
     <div class="svempty" id="svEmpty" style="display:none">Nothing to show yet.</div>
     <p class="svnote" id="svNote"></p>
+  </div>
+</div>
+
+<div class="cropview" id="cropview">
+  <div class="cvhead">
+    <span>Line up the serial</span>
+    <button class="tabbtn" id="cropCancel" type="button">Cancel</button>
+  </div>
+  <div class="cvstage" id="cvstage">
+    <img id="cvimg" alt="">
+    <div class="cvbox" id="cvbox"></div>
+  </div>
+  <div class="cvfoot">
+    <p class="cvhint">Drag the box over the <b>Serial Number</b> line, then tap Read.</p>
+    <button class="primary" id="cropRead" type="button">Read this line</button>
   </div>
 </div>
 
@@ -594,6 +623,7 @@ $('svSearch').addEventListener('input', renderSheet);
 
 /* ============================================================ scan (OCR) */
 const TESS_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+const TESS_OPTS = {};   // worker/core/lang paths; left empty to use the CDN
 
 function loadTesseract() {
   return new Promise((resolve, reject) => {
@@ -609,7 +639,9 @@ function loadTesseract() {
 /* Labels are white text on black. Tesseract prefers the opposite, so the image
    is grey-scaled, inverted when dark, and contrast-stretched before reading. */
 function preprocess(img) {
-  const maxW = 1800;
+  // Downscaling a 4096px phone photo to 1800 shrinks the serial line to about
+  // 18px tall, which no engine reads. Keep more of the original detail.
+  const maxW = 2600;
   const scale = Math.min(1, maxW / img.width);
   const w = Math.round(img.width * scale);
   const h = Math.round(img.height * scale);
@@ -673,63 +705,165 @@ function candidates(text) {
   return out.slice(0, 6);
 }
 
-async function scanImage(file) {
+let ocrWorker = null;
+let pendingImage = null;          // the photo waiting for a crop
+
+async function getWorker() {
+  if (ocrWorker) return ocrWorker;
   await loadTesseract();
+  ocrWorker = await Tesseract.createWorker('eng', 1, TESS_OPTS);
+  await workerDefaults();
+  return ocrWorker;
+}
 
-  const url = URL.createObjectURL(file);
-  const img = await new Promise((res, rej) => {
-    const i = new Image();
-    i.onload = () => res(i);
-    i.onerror = () => rej(new Error('could not read that image'));
-    i.src = url;
-  });
+async function workerDefaults() {
+  try {
+    await ocrWorker.setParameters({ tessedit_char_whitelist: '', tessedit_pageseg_mode: '7' });
+  } catch (e) { }
+}
 
-  const canvas = preprocess(img);
-  const { data } = await Tesseract.recognize(canvas, 'eng');
-  URL.revokeObjectURL(url);
-  return data.text || '';
+/* Reads one horizontal band of the photo at full resolution. Because the
+   operator has framed just the serial row, the characters are large and the
+   engine has nothing else to be distracted by. */
+function cropToCanvas(img, box) {
+  const sx = Math.round(box.x * img.width);
+  const sy = Math.round(box.y * img.height);
+  const sw = Math.round(box.w * img.width);
+  const sh = Math.round(box.h * img.height);
+
+  const targetW = 1600;
+  const scale = Math.max(1, Math.min(4, targetW / sw));
+
+  const c = document.createElement('canvas');
+  c.width = Math.round(sw * scale);
+  c.height = Math.round(sh * scale);
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
+
+const LABEL_WORDS = ['SERIAL','NUMBER','MODEL','TYPE','MACHINE','DATE','PRODUCT','MFG',
+  'LENOVO','COPYRIGHT','RESERVED','MADE','INDIA','CERTIFIED','UNDER','LICENSE','LIMITED',
+  'PARTS','CONTAINED','TRADEMARK','REGISTERED'];
+
+function extractFromBand(text) {
+  const raw = String(text || '').toUpperCase();
+  const tokens = raw.match(/[A-Z0-9]{6,14}/g) || [];
+
+  // Drop the label's own wording; what is left at the end of the line is the
+  // value. OCR often turns digits into letters (0->O, 1->I), so requiring a
+  // digit here would throw away good candidates.
+  const candidates = tokens.filter(t => LABEL_WORDS.indexOf(t) < 0);
+  if (candidates.length) return candidates[candidates.length - 1];
+
+  return '';
+}
+
+async function readBand() {
+  const worker = await getWorker();
+  const canvas = cropToCanvas(pendingImage, cropBox);
+  const res = await worker.recognize(canvas);
+  return { text: res.data.text || '', serial: extractFromBand(res.data.text) };
 }
 
 $('scanBtn').addEventListener('click', () => $('scanInput').click());
 
-$('scanInput').addEventListener('change', async ev => {
+/* ---------- crop box ---------- */
+let cropBox = { x: 0.10, y: 0.44, w: 0.80, h: 0.09 };
+let dragState = null;
+
+function drawCropBox() {
+  const img = $('cvimg');
+  const stage = $('cvstage');
+  const box = $('cvbox');
+  if (!img.naturalWidth) return;
+
+  const r = img.getBoundingClientRect();
+  const sr = stage.getBoundingClientRect();
+  const left = r.left - sr.left;
+  const top = r.top - sr.top;
+
+  box.style.left = (left + cropBox.x * r.width) + 'px';
+  box.style.top = (top + cropBox.y * r.height) + 'px';
+  box.style.width = (cropBox.w * r.width) + 'px';
+  box.style.height = (cropBox.h * r.height) + 'px';
+}
+
+$('scanInput').addEventListener('change', ev => {
   const file = ev.target.files && ev.target.files[0];
   ev.target.value = '';
   if (!file) return;
 
-  const btn = $('scanBtn');
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    pendingImage = img;
+    $('cvimg').src = url;
+    $('cropview').classList.add('open');
+    setTimeout(drawCropBox, 60);
+  };
+  img.onerror = () => toast('Could not read that image', 'warn');
+  img.src = url;
+});
+
+window.addEventListener('resize', () => { if ($('cropview').classList.contains('open')) drawCropBox(); });
+
+$('cvbox').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const r = $('cvimg').getBoundingClientRect();
+  dragState = { startX: e.clientX, startY: e.clientY, boxX: cropBox.x, boxY: cropBox.y, w: r.width, h: r.height };
+  $('cvbox').setPointerCapture(e.pointerId);
+});
+
+$('cvbox').addEventListener('pointermove', e => {
+  if (!dragState) return;
+  const dx = (e.clientX - dragState.startX) / dragState.w;
+  const dy = (e.clientY - dragState.startY) / dragState.h;
+  cropBox.x = Math.min(1 - cropBox.w, Math.max(0, dragState.boxX + dx));
+  cropBox.y = Math.min(1 - cropBox.h, Math.max(0, dragState.boxY + dy));
+  drawCropBox();
+});
+
+$('cvbox').addEventListener('pointerup', () => { dragState = null; });
+$('cvbox').addEventListener('pointercancel', () => { dragState = null; });
+
+$('cropCancel').addEventListener('click', () => {
+  $('cropview').classList.remove('open');
+  pendingImage = null;
+});
+
+$('cropRead').addEventListener('click', async () => {
+  if (!pendingImage) return;
+
+  const btn = $('cropRead');
   btn.disabled = true;
-  btn.textContent = '…';
-  toast('Reading the label…');
+  btn.textContent = 'Reading…';
 
   try {
-    const text = await scanImage(file);
-    const serial = extractSerial(text);
+    const result = await readBand();
+    $('cropview').classList.remove('open');
 
-    const list = candidates(text);
-    const best = serial || list[0] || '';
-
-    $('scanRaw').textContent = text.trim().slice(0, 900) || '(nothing readable)';
-
-    // every candidate is offered, best first, so a misread character can be fixed
-    const all = best ? [best].concat(list.filter(v => v !== best)) : list;
-    $('scanPick').innerHTML = all
-      .map(v => '<button type="button" data-v="' + v + '">' + v + '</button>').join('');
-
-    if (best) {
-      $('serial').value = best;
+    if (result.serial) {
+      $('serial').value = result.serial;
       $('serial').classList.add('unverified');
       toast('Check the serial - OCR misreads characters', 'warn');
     } else {
-      toast('Could not read it - try a closer photo of the serial row', 'warn');
+      toast('Nothing readable in that box - try again', 'warn');
     }
 
+    const list = candidates(result.text || '');
+    $('scanRaw').textContent = (result.text || '').trim().slice(0, 400) || '(nothing readable)';
+    const all = result.serial ? [result.serial].concat(list.filter(v => v !== result.serial)) : list;
+    $('scanPick').innerHTML = all
+      .map(v => '<button type="button" data-v="' + v + '">' + v + '</button>').join('');
     $('scanResult').classList.add('show');
   } catch (err) {
     toast(err.message || 'scan failed', 'warn');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Scan';
+    btn.textContent = 'Read this line';
   }
 });
 
