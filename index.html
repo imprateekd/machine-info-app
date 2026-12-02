@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d0b">
+<title>Machine Info</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0d0b; --surface:#111613; --surface-2:#151c18; --line:rgba(180,220,195,.12);
+    --line-strong:rgba(180,220,195,.24); --text:#cfdad3; --dim:#7d8f85;
+    --green:#5fcf8a; --red:#e74856; --amber:#d9a441;
+    --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+    --sans:'IBM Plex Sans',-apple-system,Segoe UI,sans-serif;
+    --pad:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    background:var(--bg); color:var(--text); font-family:var(--sans);
+    -webkit-font-smoothing:antialiased; overscroll-behavior-y:contain;
+  }
+  .app{max-width:560px;margin:0 auto;padding:0 14px calc(96px + var(--pad));}
+
+  header{
+    position:sticky;top:0;z-index:20;background:rgba(10,13,11,.94);
+    backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+    margin:0 -14px 16px;padding:12px 14px;display:flex;align-items:center;gap:10px;
+  }
+  h1{font-family:var(--mono);font-size:14px;font-weight:600;letter-spacing:.08em;margin:0;flex:1}
+  h1 b{color:var(--green);font-weight:600}
+  .net{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;padding:4px 9px;border-radius:20px;
+    border:1px solid var(--line-strong);color:var(--dim);white-space:nowrap;
+  }
+  .net.on{color:var(--green);border-color:rgba(95,207,138,.5);background:rgba(95,207,138,.10)}
+  .net.off{color:var(--amber);border-color:rgba(217,164,65,.5);background:rgba(217,164,65,.10)}
+
+  .banner{
+    display:none;margin-bottom:14px;padding:11px 13px;border-radius:9px;font-size:13px;line-height:1.45;
+    border:1px solid rgba(217,164,65,.4);background:rgba(217,164,65,.10);color:#e8cf9a;
+  }
+  .banner.show{display:block}
+  .banner b{color:#f3e2b6}
+
+  label{display:block;font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
+  .field{margin-bottom:14px}
+  input[type=text],select,textarea{
+    width:100%;font-family:var(--mono);font-size:15px;color:var(--text);
+    background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;
+    padding:13px 12px;appearance:none;
+  }
+  input:focus,select:focus,textarea:focus{outline:2px solid rgba(95,207,138,.5);outline-offset:1px;border-color:transparent}
+  textarea{min-height:76px;resize:vertical;font-family:var(--sans)}
+  select{background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
+         background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .req{color:var(--red)}
+
+  .actions{position:fixed;left:0;right:0;bottom:0;z-index:30;
+    background:linear-gradient(180deg,rgba(10,13,11,0),rgba(10,13,11,.96) 22%);
+    padding:20px 14px calc(14px + var(--pad));}
+  .actions .inner{max-width:560px;margin:0 auto;display:flex;gap:9px}
+  button{font-family:var(--mono);font-size:14px;font-weight:600;letter-spacing:.03em;
+    border-radius:9px;padding:15px 18px;cursor:pointer;border:1px solid transparent;transition:transform .06s}
+  button:active{transform:scale(.985)}
+  .primary{flex:1;background:rgba(95,207,138,.16);color:var(--green);border-color:rgba(95,207,138,.5)}
+  .primary:disabled{opacity:.45}
+  .ghost{background:var(--surface);color:var(--text);border-color:var(--line-strong);padding:15px 16px;position:relative}
+  .ghost .badge{
+    position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;
+    border-radius:10px;background:var(--amber);color:#0a0d0b;font-size:10.5px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .ghost .badge.hide{display:none}
+
+  .toast{
+    position:fixed;left:50%;transform:translate(-50%,20px);bottom:calc(96px + var(--pad));
+    z-index:60;background:var(--surface-2);border:1px solid var(--line-strong);
+    padding:11px 16px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;
+    transition:opacity .2s, transform .2s;max-width:88vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast.ok{border-color:rgba(95,207,138,.55);color:var(--green)}
+  .toast.warn{border-color:rgba(217,164,65,.55);color:#e8cf9a}
+
+  /* queue sheet */
+  .sheet{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);display:none}
+  .sheet.open{display:block}
+  .sheet .panel{
+    position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow:auto;
+    background:var(--bg);border-top:1px solid var(--line-strong);
+    border-radius:16px 16px 0 0;padding:16px 14px calc(20px + var(--pad));
+  }
+  .sheet h2{font-family:var(--mono);font-size:13px;letter-spacing:.08em;margin:0 0 12px;color:var(--green)}
+  .qitem{border:1px solid var(--line);border-radius:8px;padding:11px 12px;margin-bottom:9px;background:var(--surface)}
+  .qitem .top{display:flex;gap:8px;align-items:baseline}
+  .qitem .serial{font-family:var(--mono);font-size:14px;color:#f2f2f2;flex:1}
+  .qitem .st{font-family:var(--mono);font-size:10px;letter-spacing:.06em;padding:2px 7px;border-radius:4px;border:1px solid var(--line-strong);color:var(--dim)}
+  .qitem .st.sent{color:var(--green);border-color:rgba(95,207,138,.5)}
+  .qitem .st.fail{color:var(--red);border-color:rgba(231,72,86,.5)}
+  .qitem .meta{font-size:12px;color:var(--dim);margin-top:5px;line-height:1.45}
+  .qempty{color:var(--dim);font-size:13px;text-align:center;padding:26px 0}
+  .sheet .close{width:100%;margin-top:6px;background:var(--surface);color:var(--text);border-color:var(--line-strong)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <h1>MACHINE <b>INFO</b></h1>
+    <span class="net" id="net">checking…</span>
+  </header>
+
+  <div class="banner" id="banner">
+    <b>Offline.</b> Entries are saved on this phone and sent automatically when the network comes back.
+  </div>
+
+  <form id="form" autocomplete="off">
+    <div class="field">
+      <label>Serial Number <span class="req">*</span></label>
+      <input type="text" id="serial" autocapitalize="characters" required>
+    </div>
+
+    <div class="field">
+      <label>Host Name <span class="req">*</span></label>
+      <input type="text" id="host" autocapitalize="characters" required>
+    </div>
+
+    <div class="field">
+      <label>Hall Number</label>
+      <select id="hall"></select>
+    </div>
+
+    <div class="field">
+      <label>Brand</label>
+      <select id="brand"></select>
+    </div>
+
+    <div class="field">
+      <label>Model</label>
+      <select id="model"></select>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>RAM</label>
+        <select id="ram"></select>
+      </div>
+      <div class="field">
+        <label>Condition</label>
+        <select id="condition"></select>
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Disk type</label>
+        <select id="disktype"></select>
+      </div>
+      <div class="field">
+        <label>Disk capacity</label>
+        <select id="capacity"></select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Used by</label>
+      <select id="usedby"></select>
+    </div>
+
+    <div class="field">
+      <label>Remarks</label>
+      <textarea id="remarks"></textarea>
+    </div>
+  </form>
+</div>
+
+<div class="actions">
+  <div class="inner">
+    <button class="ghost" id="queueBtn" type="button">Queue<span class="badge hide" id="badge">0</span></button>
+    <button class="primary" id="save" type="button">Save entry</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="sheet" id="sheet">
+  <div class="panel">
+    <h2>QUEUE</h2>
+    <div id="qlist"></div>
+    <button class="close" id="syncNow" type="button">Send pending now</button>
+    <button class="close" id="closeSheet" type="button">Close</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   CONFIG - the Google Form
+   ============================================================ */
+const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScZVNeLvpcdJGAvbuoHawAfYslP_Y_TVXctZ5aLnWNFH7LLQw/formResponse';
+
+const ENTRY = {
+  serial:   'entry.259167401',
+  host:     'entry.872397527',
+  hall:     'entry.1628867147',
+  brand:    'entry.1903479642',
+  model:    'entry.1521779727',
+  ram:      'entry.1399797772',
+  disktype: 'entry.478511172',
+  capacity: 'entry.260362351',
+  condition:'entry.1248521780',
+  usedby:   'entry.1022581761',
+  remarks:  'entry.205094341'
+};
+
+/* Options exactly as the form lists them. The last entry is the "Other" box. */
+const CHOICES = {
+  hall:      ['Hall 1', 'Hall 2', 'Hall 3'],
+  brand:     ['Lenovo', 'Dell', 'Acer', 'Elista'],
+  model:     ['OptiPlex 7010', 'KVM'],
+  ram:       ['2 GB', '4 GB', '8 GB', '16 GB'],
+  disktype:  ['HDD', 'SSD'],
+  capacity:  ['128 GB', '256 GB', '500 GB', '1 TB'],
+  condition: ['Working', 'Not Working'],
+  usedby:    ['Agent', 'Supervisor']
+};
+
+const OTHER = '__other__';
+const KEY = 'machineinfo.queue.v1';
+const RETRY_MS = 20000;
+
+/* ============================================================ state */
+let queue = [];
+try { queue = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { queue = []; }
+
+const $ = id => document.getElementById(id);
+const save = () => localStorage.setItem(KEY, JSON.stringify(queue));
+
+/* ============================================================ build selects */
+function fillSelect(id, options, withOther) {
+  const sel = $(id);
+  sel.innerHTML = '<option value="">—</option>' +
+    options.map(o => '<option>' + o.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</option>').join('') +
+    (withOther ? '<option value="' + OTHER + '">Other…</option>' : '');
+  sel.addEventListener('change', () => {
+    if (sel.value === OTHER) {
+      const typed = prompt('Enter a new value:');
+      if (typed && typed.trim()) {
+        sel.insertAdjacentHTML('beforeend', '<option>' + typed.trim().replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</option>');
+        sel.value = typed.trim();
+      } else {
+        sel.value = '';
+      }
+    }
+  });
+}
+
+Object.keys(CHOICES).forEach(k => fillSelect(k, CHOICES[k], true));
+
+/* ============================================================ network */
+function updateNet() {
+  const online = navigator.onLine;
+  $('net').textContent = online ? 'online' : 'offline';
+  $('net').className = 'net ' + (online ? 'on' : 'off');
+  $('banner').classList.toggle('show', !online);
+  updateBadge();
+  if (online) setTimeout(sync, 400);
+}
+window.addEventListener('online', updateNet);
+window.addEventListener('offline', updateNet);
+
+function updateBadge() {
+  const pending = queue.filter(q => !q.sent).length;
+  const b = $('badge');
+  b.textContent = pending;
+  b.classList.toggle('hide', pending === 0);
+}
+
+/* ============================================================ toast */
+let toastTimer = null;
+function toast(msg, kind) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + (kind || '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = 'toast ' + (kind || ''); }, 2600);
+}
+
+/* ============================================================ build payload */
+function buildBody(entry) {
+  const params = new URLSearchParams();
+
+  function add(field, value, isChoice) {
+    if (!value) return;
+    const name = ENTRY[field];
+    const list = CHOICES[field];
+    if (!isChoice || !list) { params.append(name, value); return; }
+    if (list.indexOf(value) >= 0) { params.append(name, value); return; }
+    params.append(name, '__other_option__');
+    params.append(name + '.other_option_response', value);
+  }
+
+  add('serial', entry.serial, false);
+  add('host', entry.host, false);
+  add('hall', entry.hall, true);
+  add('brand', entry.brand, true);
+  add('model', entry.model, true);
+  add('ram', entry.ram, true);
+  add('disktype', entry.disktype, true);
+  add('capacity', entry.capacity, true);
+  add('condition', entry.condition, true);
+  add('usedby', entry.usedby, true);
+  add('remarks', entry.remarks, false);
+
+  return params.toString();
+}
+
+/* ============================================================ sync */
+let syncing = false;
+
+async function sync() {
+  if (syncing || !navigator.onLine) return;
+  const pending = queue.filter(q => !q.sent);
+  if (!pending.length) { updateBadge(); return; }
+
+  syncing = true;
+  let sent = 0;
+
+  for (const item of pending) {
+    try {
+      await fetch(FORM_URL, {
+        method: 'POST',
+        mode: 'no-cors',                       // Google sends no CORS headers
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: buildBody(item.data)
+      });
+      item.sent = true;
+      item.sentAt = Date.now();
+      sent++;
+      save();
+      updateBadge();
+    } catch (err) {
+      item.attempts = (item.attempts || 0) + 1;
+      item.lastError = String(err && err.message || err);
+      save();
+      break;                                   // network is still bad; stop here
+    }
+  }
+
+  syncing = false;
+  renderQueue();
+
+  if (sent) toast(sent + ' sent to the form', 'ok');
+  else if (queue.some(q => !q.sent)) toast('Still offline - will retry', 'warn');
+}
+
+setInterval(sync, RETRY_MS);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+
+/* ============================================================ save */
+$('save').addEventListener('click', () => {
+  const entry = {
+    serial: $('serial').value.trim().toUpperCase(),
+    host:   $('host').value.trim().toUpperCase(),
+    hall:   $('hall').value,
+    brand:  $('brand').value,
+    model:  $('model').value,
+    ram:    $('ram').value,
+    disktype: $('disktype').value,
+    capacity: $('capacity').value,
+    condition: $('condition').value,
+    usedby: $('usedby').value,
+    remarks: $('remarks').value.trim()
+  };
+
+  if (!entry.serial) { toast('Serial number is required', 'warn'); $('serial').focus(); return; }
+  if (!entry.host)   { toast('Host name is required', 'warn'); $('host').focus(); return; }
+
+  queue.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), at: Date.now(), sent: false, attempts: 0, data: entry });
+  save();
+  updateBadge();
+
+  // reset the form, keep the hall/brand so the next machine is quicker
+  $('serial').value = ''; $('host').value = '';
+  $('model').value = ''; $('ram').value = ''; $('disktype').value = '';
+  $('capacity').value = ''; $('condition').value = ''; $('usedby').value = ''; $('remarks').value = '';
+  $('serial').focus();
+
+  if (navigator.onLine) { toast('Saved - sending…', 'ok'); sync(); }
+  else toast('Saved offline - will send later', 'warn');
+});
+
+/* ============================================================ queue sheet */
+function renderQueue() {
+  const list = $('qlist');
+  if (!queue.length) {
+    list.innerHTML = '<div class="qempty">Nothing queued yet.</div>';
+    return;
+  }
+  list.innerHTML = queue.slice().reverse().map(q => {
+    const st = q.sent ? 'SENT' : (q.attempts ? 'RETRYING' : 'PENDING');
+    const cls = q.sent ? 'sent' : (q.attempts ? 'fail' : '');
+    const d = new Date(q.at);
+    const meta = [q.data.hall, q.data.brand, q.data.model].filter(Boolean).join(' · ');
+    return '<div class="qitem">' +
+      '<div class="top"><span class="serial">' + q.data.serial + '</span>' +
+      '<span class="st ' + cls + '">' + st + '</span></div>' +
+      '<div class="meta">' + q.data.host + (meta ? ' · ' + meta : '') + '</div>' +
+      '<div class="meta">' + d.toLocaleString() + (q.lastError && !q.sent ? ' · ' + q.lastError : '') + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+$('queueBtn').addEventListener('click', () => { renderQueue(); $('sheet').classList.add('open'); });
+$('closeSheet').addEventListener('click', () => $('sheet').classList.remove('open'));
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').classList.remove('open'); });
+$('syncNow').addEventListener('click', () => { sync(); toast('Trying to send…'); });
+
+/* ============================================================ start */
+updateNet();
+renderQueue();
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
