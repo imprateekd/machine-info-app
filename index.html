@@ -662,6 +662,11 @@
     border:1px solid transparent;white-space:nowrap}
   .bkeep{background:transparent;color:var(--text);border-color:var(--line2)}
   .bdrop{background:rgba(231,72,86,.14);color:var(--red);border-color:rgba(231,72,86,.45)}
+  .edelrow{display:flex;justify-content:flex-end;margin-top:16px}
+  .edel{font-family:var(--mono);font-size:11.5px;padding:8px 12px;border-radius:7px;cursor:pointer;
+    background:transparent;color:rgba(231,72,86,.85);border:1px solid rgba(231,72,86,.28)}
+  .edel:hover{background:rgba(231,72,86,.1);color:var(--red);border-color:rgba(231,72,86,.55)}
+  .edel:disabled{opacity:.45;cursor:default}
   .eact{display:flex;gap:9px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
   .eact .btn{flex:1}
 
@@ -799,6 +804,9 @@
         <span class="dt">Discard your changes?</span>
         <button class="bkeep" id="eKeep">Keep editing</button>
         <button class="bdrop" id="eDrop">Discard</button>
+      </div>
+      <div class="edelrow">
+        <button class="edel" id="eDelete">Delete this entry</button>
       </div>
       <div class="eact">
         <button class="btn ghost" id="eCancel">Cancel</button>
@@ -1508,6 +1516,8 @@ function openEdit(i){
   state.editing = i;
   state.original = {};
   ORDER.forEach(k => state.original[k] = r[k] || '');
+  // Timestamp is not an editable field, but the script needs it to find the row
+  state.original.Timestamp = r.Timestamp || '';
 
   $('eTitle').textContent = r['Serial Number'] || 'Entry';
   $('eSub').textContent = 'Recorded ' + (r.Timestamp || '—');
@@ -2259,6 +2269,41 @@ $('ebg').onclick = e => { if (e.target === $('ebg')) requestClose(); };
 $('eKeep').onclick = () => { $('eDiscard').classList.remove('show'); markDirty(); };
 $('eDrop').onclick = hardClose;
 $('eSave').onclick = saveEdit;
+
+/* Delete refuses unless the sheet accepts it: a row that only disappears from
+   this screen would be back on the next reload, which is worse than not
+   deleting at all. */
+async function deleteEntry(){
+  if (state.editing == null) return;
+  const row = state.rows[state.editing];
+  const label = row['Serial Number'] || 'this entry';
+
+  if (!confirm('Delete ' + label + '?\n\nThis removes the row from the sheet.')) return;
+
+  const btn = $('eDelete');
+  btn.disabled = true;
+  btn.textContent = 'Deleting…';
+  toast('Deleting from the sheet…');
+
+  const res = await postToSheet({ action: 'delete', match: state.original });
+
+  btn.disabled = false;
+  btn.textContent = 'Delete this entry';
+
+  if (res.ok) {
+    state.rows.splice(state.editing, 1);
+    hardClose();
+    rerender();
+    toast('Deleted from the sheet', 'ok');
+    loadFromSheet().then(ok => { if (ok) rerender(); paintStatus(); });
+  } else {
+    toast('Not deleted — ' + res.error, 'warn');
+    liveStatus = 'error';
+    paintStatus();
+  }
+}
+
+$('eDelete').onclick = deleteEntry;
 
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
