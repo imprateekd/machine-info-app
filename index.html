@@ -637,7 +637,10 @@
   /* ---------------- edit popup ---------------- */
   .ebg{position:fixed;inset:0;z-index:700;background:rgba(4,7,5,.78);backdrop-filter:blur(4px);
     display:none;align-items:center;justify-content:center;padding:16px}
-  .ebg.open{display:flex}
+  .ebg.open{display:flex;animation:bgfade .22s ease}
+  .ebg.open .emodal{animation:a1rise .22s cubic-bezier(.2,.8,.3,1)}
+  @keyframes bgfade{from{background:rgba(4,7,5,0)}to{background:rgba(4,7,5,.78)}}
+  @keyframes a1rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
   .emodal{background:var(--bg);border:1px solid var(--line2);border-radius:16px;width:min(620px,100%);
     max-height:90vh;overflow:auto;box-shadow:0 40px 90px -30px rgba(0,0,0,.95)}
   .ehead{position:sticky;top:0;z-index:3;background:var(--bg);padding:16px 20px 13px;
@@ -670,7 +673,7 @@
   .eact{display:flex;gap:9px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
   .eact .btn{flex:1}
 
-  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,18px);z-index:900;
+  .toast{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom,0px));transform:translate(-50%,18px);z-index:900;
     background:#152019;border:1px solid rgba(95,207,138,.5);color:var(--green);
     font-family:var(--mono);font-size:12.5px;padding:12px 20px;border-radius:10px;
     opacity:0;transition:.24s cubic-bezier(.2,.8,.3,1);pointer-events:none;max-width:90vw;text-align:center;
@@ -680,6 +683,22 @@
   .toast.ok{border-color:rgba(95,207,138,.5);color:var(--green)}
 
   @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  /* undo bar: delete happens at once, with a way back */
+  .undo-bar{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom,0px));transform:translate(-50%,26px);z-index:950;
+    display:none;align-items:center;gap:14px;max-width:calc(100vw - 32px);
+    padding:12px 14px 12px 18px;border-radius:12px;
+    background:#121a15;border:1px solid var(--line2);
+    box-shadow:0 24px 50px -20px rgba(0,0,0,.95);
+    transition:transform .22s cubic-bezier(.2,.8,.3,1), opacity .22s}
+  .undo-bar.show{display:flex;transform:translate(-50%,0);opacity:1}
+  .undo-bar span{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .undo-bar button{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--green);
+    background:rgba(95,207,138,.14);border:1px solid rgba(95,207,138,.45);border-radius:8px;
+    padding:7px 14px;cursor:pointer;white-space:nowrap}
+  .undo-bar button:hover{background:rgba(95,207,138,.24)}
+  .undo-bar button:disabled{opacity:.5;cursor:default}
   .fade{animation:fadein .22s ease}
 </style>
 </head>
@@ -868,6 +887,11 @@
 <div class="listsview" id="listsview">
   <div class="lv-head"><span>Dropdown lists</span><button class="x" id="lvClose">×</button></div>
   <div class="lv-body" id="listsBody"></div>
+</div>
+
+<div class="undo-bar" id="undoBar">
+  <span id="undoTx"></span>
+  <button id="undoBtn">Undo</button>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1061,6 +1085,27 @@ const FIX = {
   'Remarks': v => v.trim()
 };
 const normalise = (k, v) => (FIX[k] ? FIX[k](v == null ? '' : String(v)) : String(v || ''));
+
+/* a toast with one action on it, for a few seconds */
+let undoHandler = null;
+function showUndo(msg, handler, ms){
+  const bar = $('undoBar');
+  $('undoTx').textContent = msg;
+  const btn = $('undoBtn');
+  btn.disabled = false;
+  btn.textContent = 'Undo';
+  undoHandler = handler;
+  bar.classList.add('show');
+  clearTimeout(bar._t);
+  bar._t = setTimeout(() => { bar.classList.remove('show'); undoHandler = null; }, ms || 8000);
+}
+
+function hideUndo(){
+  const bar = $('undoBar');
+  bar.classList.remove('show');
+  clearTimeout(bar._t);
+  undoHandler = null;
+}
 
 function toast(msg, kind){
   const t = $('toast');
@@ -2286,46 +2331,58 @@ $('eSave').onclick = saveEdit;
 async function deleteEntry(){
   if (state.editing == null) return;
   const row = state.rows[state.editing];
-  const label = row['Serial Number'] || 'this entry';
+  const snapshot = Object.assign({}, row);          // kept so Undo can put it back
   const serial = row['Serial Number'];
   const stamp = row.Timestamp;
-
-  if (!confirm('Delete ' + label + '?\n\nThis removes the row from the sheet.')) return;
 
   const btn = $('eDelete');
   btn.disabled = true;
   btn.textContent = 'Deleting…';
-  toast('Delete sent — checking the sheet…');
+  toast('Deleting…');
 
   const res = await sendToSheet({ action: 'delete', match: state.original });
 
   if (!res.sent) {
-    btn.disabled = false;
-    btn.textContent = 'Delete this entry';
+    btn.disabled = false; btn.textContent = 'Delete this entry';
     toast('Could not reach the sheet', 'warn');
     return;
   }
 
-  // the reply cannot be read, so ask the sheet whether the row is still there
   const chk = await verifySheet(() => !state.rows.some(x =>
     x['Serial Number'] === serial && String(x.Timestamp) === String(stamp)));
 
   btn.disabled = false;
   btn.textContent = 'Delete this entry';
 
-  if (chk.confirmed) {
-    const i = state.rows.findIndex(x => x['Serial Number'] === serial && String(x.Timestamp) === String(stamp));
-    if (i >= 0) state.rows.splice(i, 1);
-    hardClose();
-    rerender();
-    toast('Deleted from the sheet', 'ok');
-  } else {
+  if (!chk.confirmed) {
     toast('Not deleted — ' + (chk.reason || 'the row is still in the sheet'), 'warn');
     liveStatus = 'error';
     lastError = chk.reason || 'the row is still in the sheet';
     paintStatus();
+    return;
   }
+
+  const i = state.rows.findIndex(x => x['Serial Number'] === serial && String(x.Timestamp) === String(stamp));
+  if (i >= 0) state.rows.splice(i, 1);
+  hardClose();
+  rerender();
+
+  showUndo('Deleted ' + (serial || 'entry'), async () => {
+    hideUndo();
+    toast('Restoring…');
+    // re-add with the original timestamp so the row comes back exactly as it was
+    const back = await sendToSheet({ action: 'add', row: snapshot });
+    if (!back.sent) { toast('Could not reach the sheet', 'warn'); return; }
+
+    const ok = await verifySheet(() => state.rows.some(x =>
+      x['Serial Number'] === serial && String(x.Timestamp) === String(stamp)));
+    if (ok.confirmed) { toast('Restored', 'ok'); }
+    else { toast('Could not restore — add it again manually', 'warn'); }
+    paintStatus();
+  }, 9000);
 }
+
+$('undoBtn').onclick = () => { if (undoHandler) undoHandler(); };
 
 $('eDelete').onclick = deleteEntry;
 
