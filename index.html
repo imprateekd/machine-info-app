@@ -941,9 +941,26 @@ function completeness(){
   state.rows.forEach(r => ORDER.forEach(k => { t++; if (String(r[k]||'').trim()) f++; }));
   return t ? Math.round(f/t*100) : 0;
 }
+/* The sheet writes "12/2/2026 16:46:33". A new entry has to match, or the
+   sort and the time column both break for it. */
+function nowStamp(){
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() + ' ' +
+         p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+
+function parseStamp(v){
+  const s = String(v || '');
+  const m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (m) return new Date(+m[3], +m[1] - 1, +m[2], +m[4], +m[5], +(m[6] || 0)).getTime();
+  const t = new Date(s).getTime();
+  return isNaN(t) ? 0 : t;
+}
+
 function timeOf(r){
-  const m = String(r.Timestamp||'').match(/\d{1,2}\/\d{1,2}\/\d{4}\s+(\d{1,2}:\d{2})/);
-  return m ? m[1] : '—';
+  const m = String(r.Timestamp||'').match(/(\d{1,2}):(\d{2})/);
+  return m ? m[1] + ':' + m[2] : '—';
 }
 function condClass(v){ const s=(v||'').toLowerCase(); return s==='working'?'ok':s==='not working'?'bad':'unk'; }
 function condHtml(v){ return '<span class="cond '+condClass(v)+'"><i></i>'+esc(v||'—')+'</span>'; }
@@ -970,9 +987,10 @@ function filtered(){
                             (x.r['Host Name']||'').toLowerCase().includes(q)); }
   rows.sort((a,b) => {
     let av = a.r[state.sortKey] || '', bv = b.r[state.sortKey] || '';
-    if (state.sortKey === 'Timestamp') { av = new Date(av).getTime()||0; bv = new Date(bv).getTime()||0; }
+    if (state.sortKey === 'Timestamp') { av = parseStamp(av); bv = parseStamp(bv); }
     else { av = String(av).toLowerCase(); bv = String(bv).toLowerCase(); }
-    return av < bv ? state.sortDir : av > bv ? -state.sortDir : 0;
+    // sortDir -1 means "newest first": a newer value must come before an older one
+    return av < bv ? -state.sortDir : av > bv ? state.sortDir : 0;
   });
   return rows;
 }
@@ -1209,8 +1227,7 @@ function wireForm(){
       toast('That serial is already recorded', 'warn'); focusField('Serial Number'); return;
     }
 
-    const now = new Date();
-    data.Timestamp = now.toLocaleString('en-US', { hour12: false });
+    data.Timestamp = nowStamp();
     state.rows.unshift(data);
 
     body.querySelectorAll('input, textarea').forEach(el => el.value = '');
@@ -2105,7 +2122,16 @@ document.addEventListener('keydown', e => {
 
 /* after a new entry is saved, show it */
 window.__onSaved = () => {
-  if (['I','B','J','K','L'].indexOf(layout) >= 0) { closeTakeover(); state.view = 'home'; rerender(); return; }
+  if (['I','B','J','K','L'].indexOf(layout) >= 0) {
+    closeTakeover();
+    state.view = 'home';
+    state.query = '';                 // do not leave a filter hiding the new row
+    state.hall = ''; state.onlyMissing = false;
+    rerender();
+    const body = document.querySelector('.B .body');
+    if (body) body.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   if (layout === 'F') { closeSheet(); rerender(); return; }
   if (layout === 'H') { state.view = 'home'; rerender(); return; }
   if (layout === 'D' || layout === 'E') { closeFormDrawer(); rerender(); return; }
