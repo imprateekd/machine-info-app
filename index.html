@@ -130,6 +130,8 @@
   .inscell .brow{margin-bottom:7px;font-size:11.5px}
   .inscell .brow .nm{width:78px}
   .inscell .brow .ct{width:22px;font-size:10.5px}
+  .build{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--faint);text-align:center;padding:18px 0 4px;opacity:.7}
   .statsview .brow .nm{width:104px}
   .B .vhead{margin-bottom:14px}
   .B .tabs,.G .tabs,.H .tabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:rgba(9,13,10,.97);
@@ -1466,6 +1468,7 @@ function saveEdit(){
    Layouts — one set of views, five app shells
    ============================================================ */
 let layout = 'A';
+const BUILD = 'build v9 · 3 Dec';
 
 const NAV = {
   A: [
@@ -1585,6 +1588,7 @@ function renderHome(){
             '<td class="chev">›</td></tr>').join('')
         : '<tr><td colspan="6" class="emptytd">Nothing matches those filters.</td></tr>') +
       '</tbody></table></div>' +
+    '<p class="build">' + BUILD + '</p>' +
   '</div>';
 }
 
@@ -2152,6 +2156,17 @@ function boot(){
 }
 boot();
 
+</script>
+<script>
+/* Keep the installed app fresh. A service worker left over from an earlier
+   version can otherwise keep serving a stale page forever. */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .then(reg => reg.update())
+      .catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
