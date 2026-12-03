@@ -990,34 +990,33 @@ async function loadFromSheet(){
    Apps Script does not answer OPTIONS and a JSON content type would fail CORS */
 let lastError = '';
 
-async function postToSheet(payload){
+/* Apps Script answers a POST without any CORS header, so a normal fetch is
+   blocked by the browser ("Failed to fetch"). Sending it with mode no-cors
+   delivers the request but gives back an opaque response - so we cannot read a
+   result. We send, then re-read the sheet to find out whether it took. */
+async function sendToSheet(payload){
   try {
-    const res = await fetch(SHEET_URL, {
+    await fetch(SHEET_URL, {
       method: 'POST',
+      mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(Object.assign({ key: SHARED_KEY }, payload))
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-
-    const text = await res.text();
-
-    // Apps Script answers with an HTML error page when the function is missing
-    if (text.trim().charAt(0) === '<') {
-      if (text.indexOf('doPost') >= 0) {
-        throw new Error('the script has no doPost — redeploy a new version');
-      }
-      throw new Error('the script returned a page, not JSON');
-    }
-
-    const out = JSON.parse(text);
-    if (!out.ok) throw new Error(out.error || 'rejected by the script');
-    lastError = '';
-    return { ok: true };
+    return { sent: true };
   } catch (err) {
     lastError = err.message;
-    console.warn('sheet write failed:', err.message);
-    return { ok: false, error: err.message };
+    return { sent: false, error: err.message };
   }
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* after a write, look for the change in the sheet itself */
+async function verifySheet(predicate){
+  await wait(2200);
+  const ok = await loadFromSheet();
+  if (!ok) return { confirmed: false, reason: 'could not re-read the sheet' };
+  return { confirmed: predicate(), reason: '' };
 }
 
 const state = {
@@ -1598,22 +1597,33 @@ function hardClose(){
 function saveEdit(){
   if (state.editing == null) return;
   const r = state.rows[state.editing];
+  const match = Object.assign({}, state.original);
   let fixed = 0;
+
   ORDER.forEach(k => {
-    const el = $('ed_' + k.replace(/\W/g,''));
+    const el = $('ed_' + k.replace(/\W/g, ''));
     if (!el) return;
     const after = normalise(k, el.value);
     if (after !== el.value && el.value.trim()) fixed++;
     r[k] = after;
   });
-  const before = Object.assign({}, state.original);
+
+  const wanted = Object.assign({}, r);
   hardClose();
   rerender();
   toast(fixed ? fixed + ' value(s) tidied — saving…' : 'Saving…');
 
-  postToSheet({ action: 'update', row: r, match: before }).then(res => {
-    if (res.ok) { liveStatus = 'live'; toast('Saved to the sheet', 'ok'); }
-    else { liveStatus = 'error'; toast('Not saved: ' + res.error, 'warn'); }
+  sendToSheet({ action: 'update', row: wanted, match: match }).then(async res => {
+    if (!res.sent) { toast('Could not reach the sheet', 'warn'); return; }
+
+    const chk = await verifySheet(() => {
+      const now = state.rows.find(x => x['Serial Number'] === wanted['Serial Number']);
+      return now && String(now['Hall Number'] || '') === String(wanted['Hall Number'] || '');
+    });
+
+    if (chk.confirmed) { liveStatus = 'live'; toast('Saved to the sheet', 'ok'); }
+    else { liveStatus = 'error'; lastError = 'the sheet did not change'; toast('Not saved — the sheet still has the old values', 'warn'); }
+    paintStatus();
   });
 }
 
@@ -2277,28 +2287,42 @@ async function deleteEntry(){
   if (state.editing == null) return;
   const row = state.rows[state.editing];
   const label = row['Serial Number'] || 'this entry';
+  const serial = row['Serial Number'];
+  const stamp = row.Timestamp;
 
   if (!confirm('Delete ' + label + '?\n\nThis removes the row from the sheet.')) return;
 
   const btn = $('eDelete');
   btn.disabled = true;
   btn.textContent = 'Deleting…';
-  toast('Deleting from the sheet…');
+  toast('Delete sent — checking the sheet…');
 
-  const res = await postToSheet({ action: 'delete', match: state.original });
+  const res = await sendToSheet({ action: 'delete', match: state.original });
+
+  if (!res.sent) {
+    btn.disabled = false;
+    btn.textContent = 'Delete this entry';
+    toast('Could not reach the sheet', 'warn');
+    return;
+  }
+
+  // the reply cannot be read, so ask the sheet whether the row is still there
+  const chk = await verifySheet(() => !state.rows.some(x =>
+    x['Serial Number'] === serial && String(x.Timestamp) === String(stamp)));
 
   btn.disabled = false;
   btn.textContent = 'Delete this entry';
 
-  if (res.ok) {
-    state.rows.splice(state.editing, 1);
+  if (chk.confirmed) {
+    const i = state.rows.findIndex(x => x['Serial Number'] === serial && String(x.Timestamp) === String(stamp));
+    if (i >= 0) state.rows.splice(i, 1);
     hardClose();
     rerender();
     toast('Deleted from the sheet', 'ok');
-    loadFromSheet().then(ok => { if (ok) rerender(); paintStatus(); });
   } else {
-    toast('Not deleted — ' + res.error, 'warn');
+    toast('Not deleted — ' + (chk.reason || 'the row is still in the sheet'), 'warn');
     liveStatus = 'error';
+    lastError = chk.reason || 'the row is still in the sheet';
     paintStatus();
   }
 }
