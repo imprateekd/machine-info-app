@@ -15,7 +15,7 @@
     --green:#5fcf8a; --green-d:#2ea86a; --red:#e74856; --amber:#d9a441;
     --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
     --sans:'IBM Plex Sans',-apple-system,Segoe UI,sans-serif;
-    --r:12px; --top:52px;
+    --r:12px; --top:0px;
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;height:100%}
@@ -37,7 +37,7 @@
 
   /* the switcher must stay one line: wrapping pushed the app header off-screen */
   @media(max-width:760px){
-    :root{--top:46px}
+    :root{--top:0px}
     .switcher{padding:7px 10px}
     .switcher .in{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
     .switcher .in::-webkit-scrollbar{display:none}
@@ -221,23 +221,23 @@
   .F .fnm,.G .gnm{font-family:var(--mono);font-size:12px;letter-spacing:.11em;color:#eef4f0;flex:1}
   .F .fcnt{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
   .F .fbody{flex:1;overflow:auto;padding:14px 14px 110px}
-  .F .cards{display:flex;flex-direction:column;gap:9px}
-  .F .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 15px;
+  .F .cards,.J .cards{display:flex;flex-direction:column;gap:9px}
+  .F .card,.J .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 15px;
     cursor:pointer;transition:border-color .15s, transform .1s}
-  .F .card:active{transform:scale(.994)}
-  .F .card:hover{border-color:var(--line2)}
-  .F .card .r1{display:flex;align-items:center;gap:9px;margin-bottom:8px}
-  .F .card .sn{font-family:var(--mono);font-size:15px;font-weight:600;color:#f3f8f5;flex:1}
-  .F .card .r2{display:flex;flex-wrap:wrap;gap:6px}
-  .F .tag{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:20px;
+  .F .card:active,.J .card:active{transform:scale(.994)}
+  .F .card:hover,.J .card:hover{border-color:var(--line2)}
+  .F .card .r1,.J .card .r1{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+  .F .card .sn,.J .card .sn{font-family:var(--mono);font-size:15px;font-weight:600;color:#f3f8f5;flex:1}
+  .F .card .r2,.J .card .r2{display:flex;flex-wrap:wrap;gap:6px}
+  .F .tag,.J .tag{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:20px;
     background:rgba(255,255,255,.05);color:var(--dim);border:1px solid var(--line)}
-  .F .tag.miss{color:var(--amber);border-color:rgba(217,164,65,.3);background:rgba(217,164,65,.08)}
-  .F .fab{position:fixed;right:18px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:130;
+  .F .tag.miss,.J .tag.miss{color:var(--amber);border-color:rgba(217,164,65,.3);background:rgba(217,164,65,.08)}
+  .F .fab,.J .fab{position:fixed;right:18px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:130;
     width:56px;height:56px;border-radius:50%;border:0;cursor:pointer;font-size:26px;line-height:1;
     background:linear-gradient(140deg,var(--green),var(--green-d));color:#05130b;font-weight:600;
     box-shadow:0 16px 34px -10px rgba(95,207,138,.55), 0 0 0 1px rgba(255,255,255,.08);
     transition:transform .12s}
-  .F .fab:active{transform:scale(.94)}
+  .F .fab:active,.J .fab:active{transform:scale(.94)}
 
   .bsheet{position:fixed;inset:0;z-index:770;background:rgba(4,7,5,.7);backdrop-filter:blur(3px);
     display:none;align-items:flex-end}
@@ -301,6 +301,89 @@
     background:linear-gradient(140deg,var(--green),var(--green-d));color:#05130b;font-weight:600;
     box-shadow:0 10px 22px -10px rgba(95,207,138,.6)}
   .I .ibody{flex:1;overflow:auto;padding:12px 14px 90px}
+  /* ============================================================
+     DESIGN J — hero + cards
+     ============================================================ */
+  .app.J.on{display:flex;flex-direction:column;height:calc(100vh - var(--top));background:var(--bg)}
+  .J .jtop,.K .ktops,.L .ltop{display:flex;align-items:center;gap:10px;padding:13px 15px;
+    border-bottom:1px solid var(--line);background:rgba(9,13,10,.94);backdrop-filter:blur(10px);flex:none}
+  .ibtn{width:32px;height:32px;flex:none;border-radius:9px;cursor:pointer;font-size:13px;
+    background:var(--surface2);color:var(--dim);border:1px solid var(--line2)}
+  .ibtn:hover{color:var(--green);border-color:rgba(95,207,138,.45)}
+  .J .jbody{flex:1;overflow:auto;padding:0 14px 100px}
+  .J .hero{padding:20px 4px 16px}
+  .J .hero .big{font-family:var(--mono);font-size:46px;font-weight:600;color:#f3f8f5;line-height:1}
+  .J .hero .cap{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-top:7px}
+  .J .hero .row{display:flex;gap:16px;margin-top:14px}
+  .J .hero .row div{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+  .J .hero .row b{color:var(--green);font-weight:600}
+  .J .hero .row .a b{color:var(--amber)}
+  .J .pills{display:flex;gap:6px;margin-bottom:12px}
+  .J .pills button{flex:1;font-family:var(--mono);font-size:10.5px;padding:8px 4px;border-radius:8px;
+    background:var(--surface2);color:var(--dim);border:1px solid var(--line);cursor:pointer;white-space:nowrap}
+  .J .pills button.on{background:rgba(95,207,138,.14);color:var(--green);border-color:rgba(95,207,138,.45)}
+
+  /* ============================================================
+     DESIGN K — timeline
+     ============================================================ */
+  .app.K.on{display:flex;flex-direction:column;height:calc(100vh - var(--top));background:var(--bg)}
+  .K .kbody{flex:1;overflow:auto;padding:14px 14px 110px}
+  .K .day{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--faint);margin:16px 0 8px;display:flex;align-items:center;gap:9px}
+  .K .day:first-child{margin-top:0}
+  .K .day:after{content:'';flex:1;height:1px;background:var(--line)}
+  .K .tl{position:relative;padding-left:20px}
+  .K .tl:before{content:'';position:absolute;left:5px;top:6px;bottom:6px;width:1px;background:var(--line2)}
+  .K .ev{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:11px;
+    padding:12px 13px;margin-bottom:8px;cursor:pointer}
+  .K .ev:hover{border-color:var(--line2)}
+  .K .ev:before{content:'';position:absolute;left:-18px;top:17px;width:7px;height:7px;border-radius:50%;
+    background:var(--surface2);border:2px solid var(--line3)}
+  .K .ev:hover:before{background:var(--green);border-color:var(--green)}
+  .K .ev .t{font-family:var(--mono);font-size:10px;color:var(--faint);margin-bottom:4px}
+  .K .ev .s{font-family:var(--mono);font-size:13.5px;color:#eef4f0;margin-bottom:3px}
+  .K .ev .m{font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .K .kadd{position:fixed;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:120;
+    display:flex;align-items:center;justify-content:center;gap:9px;padding:15px;border-radius:14px;border:0;
+    cursor:pointer;font-family:var(--mono);font-size:13px;font-weight:600;
+    background:linear-gradient(140deg,var(--green),var(--green-d));color:#05130b;
+    box-shadow:0 16px 34px -12px rgba(95,207,138,.55)}
+  .K .kadd span{font-size:17px;line-height:1}
+
+  /* ============================================================
+     DESIGN L — two-column tiles
+     ============================================================ */
+  .app.L.on{display:flex;flex-direction:column;height:calc(100vh - var(--top));background:var(--bg)}
+  .L .lbody{flex:1;overflow:auto;padding:12px 12px 84px}
+  .L .tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .L .tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;
+    cursor:pointer;transition:border-color .15s,transform .1s}
+  .L .tile:active{transform:scale(.985)}
+  .L .tile:hover{border-color:var(--line2)}
+  .L .tile .sn{font-family:var(--mono);font-size:12.5px;font-weight:600;color:#f3f8f5;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:6px}
+  .L .tile .h{font-family:var(--mono);font-size:10.5px;color:var(--dim);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .L .tile .b{margin-top:8px;display:flex;align-items:center;gap:6px;justify-content:space-between}
+  .L .tile .dot{width:6px;height:6px;border-radius:50%;flex:none}
+  .L .tile .dot.ok{background:var(--green)} .L .tile .dot.bad{background:var(--red)} .L .tile .dot.unk{background:var(--faint)}
+  .L .tile .miss{font-family:var(--mono);font-size:9px;color:var(--amber)}
+  .L .ltabs{position:fixed;left:0;right:0;bottom:0;z-index:110;display:flex;gap:8px;
+    padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));
+    background:rgba(9,13,10,.97);backdrop-filter:blur(14px);border-top:1px solid var(--line2)}
+  .L .ltabs button{flex:1;font-family:var(--mono);font-size:12px;padding:12px;border-radius:10px;cursor:pointer;
+    background:var(--surface2);color:var(--dim);border:1px solid var(--line2)}
+  .L .ltabs button.on{background:rgba(95,207,138,.16);color:var(--green);border-color:rgba(95,207,138,.5)}
+
+  /* insights overlay */
+  .insview{position:fixed;left:0;right:0;bottom:0;top:var(--top);z-index:210;background:var(--bg);
+    display:none;flex-direction:column}
+  .insview.open{display:flex}
+  .iv-head{display:flex;align-items:center;gap:10px;padding:15px 16px 12px;border-bottom:1px solid var(--line)}
+  .iv-head span{font-family:var(--mono);font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--green);flex:1}
+  .iv-head .x{background:transparent;border:0;color:var(--faint);font-size:22px;cursor:pointer;line-height:1;padding:0 4px}
+  .iv-body{flex:1;overflow:auto;padding:14px 14px 40px;max-width:620px;margin:0 auto;width:100%}
+
   /* full-screen form takeover, used by the mobile layouts */
   .takeover{position:fixed;left:0;right:0;bottom:0;top:var(--top);z-index:220;background:var(--bg);
     display:none;flex-direction:column;animation:takein .22s cubic-bezier(.2,.8,.3,1)}
@@ -595,20 +678,7 @@
 </head>
 <body>
 
-<div class="switcher">
-  <div class="in">
-    <span class="t">Layout</span>
-    <button class="dtab on" data-l="A">A · Sidebar</button>
-    <button class="dtab" data-l="B">B · Mobile tabs</button>
-    <button class="dtab" data-l="C">C · Split screen</button>
-    <button class="dtab" data-l="D">D · One page</button>
-    <button class="dtab" data-l="E">E · Command</button>
-    <button class="dtab" data-l="F">F · Cards</button>
-    <button class="dtab" data-l="G">G · Segments</button>
-    <button class="dtab" data-l="H">H · Four tabs</button>
-    <button class="dtab" data-l="I">I · Focus</button>
-  </div>
-</div>
+
 
 <!-- A -->
 <div class="app A" id="appA">
@@ -734,6 +804,47 @@
       </div>
     </div>
   </div>
+</div>
+
+<!-- J -->
+<div class="app J" id="appJ">
+  <header class="jtop">
+    <div class="mark">IM</div>
+    <div class="lockup"><span class="nm">INVENTORY MANAGEMENT</span><span class="by">by Prateek</span></div>
+    <button class="ibtn" data-insights="1" aria-label="insights">▤</button>
+  </header>
+  <div class="jbody" id="mainJ"></div>
+  <button class="fab" id="jFab" aria-label="new entry">+</button>
+</div>
+
+<!-- K -->
+<div class="app K" id="appK">
+  <header class="ktops">
+    <div class="mark">IM</div>
+    <div class="lockup"><span class="nm">INVENTORY MANAGEMENT</span><span class="by">by Prateek</span></div>
+    <button class="ibtn" data-insights="1" aria-label="insights">▤</button>
+  </header>
+  <div class="kbody" id="mainK"></div>
+  <button class="kadd" id="kAdd"><span>+</span> New entry</button>
+</div>
+
+<!-- L -->
+<div class="app L" id="appL">
+  <header class="ltop">
+    <div class="mark">IM</div>
+    <div class="lockup"><span class="nm">INVENTORY MANAGEMENT</span><span class="by">by Prateek</span></div>
+    <button class="ibtn" data-insights="1" aria-label="insights">▤</button>
+  </header>
+  <div class="lbody" id="mainL"></div>
+  <nav class="ltabs">
+    <button data-lv="home" class="on">Tiles</button>
+    <button data-lv="form">Add</button>
+  </nav>
+</div>
+
+<div class="insview" id="insview">
+  <div class="iv-head"><span>Insights</span><button class="x" id="ivClose">×</button></div>
+  <div class="iv-body" id="insBody"></div>
 </div>
 
 <div class="takeover" id="takeover">
@@ -1616,6 +1727,80 @@ function renderSegmented(){
       : '<div class="emptytd" style="padding:34px;text-align:center">Nothing here.</div>') + '</div>';
 }
 
+/* ---------------- J: hero + cards ---------------- */
+function renderHero(){
+  const rows = filtered();
+  const seg = state.seg || 'all';
+  let list = rows;
+  if (seg === 'working') list = rows.filter(x => (x.r.Condition||'') === 'Working');
+  if (seg === 'missing') list = rows.filter(x => isIncomplete(x.r));
+  const missing = state.rows.filter(isIncomplete).length;
+  const working = state.rows.filter(r => r.Condition === 'Working').length;
+
+  return '<div class="hero">' +
+      '<div class="big">' + state.rows.length + '</div>' +
+      '<div class="cap">machines recorded</div>' +
+      '<div class="row">' +
+        '<div><b>' + working + '</b> working</div>' +
+        '<div class="a"><b>' + missing + '</b> incomplete</div>' +
+        '<div><b>' + counts('Hall Number').length + '</b> halls</div>' +
+      '</div></div>' +
+    '<div class="pills">' +
+      [['all','All'],['working','Working'],['missing','Incomplete']].map(([k,l]) =>
+        '<button data-seg="' + k + '" class="' + (seg === k ? 'on' : '') + '">' + l + '</button>').join('') +
+    '</div>' +
+    '<div class="cards">' + (list.length ? list.map(x => {
+      const m = missingOf(x.r).length;
+      return '<div class="card" data-open="' + x.i + '">' +
+        '<div class="r1"><span class="sn">' + esc(x.r['Serial Number']) + '</span>' + condHtml(x.r.Condition) + '</div>' +
+        '<div class="r2"><span class="tag">' + esc(x.r['Host Name'] || 'no host') + '</span>' +
+        '<span class="tag">' + esc(x.r['Hall Number'] || 'no hall') + '</span>' +
+        (m ? '<span class="tag miss">' + m + ' missing</span>' : '') + '</div></div>';
+    }).join('') : '<div class="emptytd" style="padding:30px;text-align:center">Nothing here.</div>') + '</div>';
+}
+
+/* ---------------- K: timeline ---------------- */
+function renderTimeline(){
+  const rows = filtered();
+  const groups = new Map();
+  rows.forEach(x => {
+    const d = String(x.r.Timestamp || '').split(' ')[0] || 'Unknown';
+    if (!groups.has(d)) groups.set(d, []);
+    groups.get(d).push(x);
+  });
+
+  return Array.from(groups.entries()).map(([day, list]) =>
+    '<div class="day">' + esc(day) + ' · ' + list.length + '</div>' +
+    '<div class="tl">' + list.map(x =>
+      '<div class="ev" data-open="' + x.i + '">' +
+        '<div class="t">' + timeOf(x.r) + '</div>' +
+        '<div class="s">' + esc(x.r['Serial Number']) + '</div>' +
+        '<div class="m">' + esc(x.r['Host Name'] || 'no host') + ' · ' + esc(x.r['Hall Number'] || 'no hall') + '</div>' +
+      '</div>').join('') + '</div>').join('');
+}
+
+/* ---------------- L: tiles ---------------- */
+function renderTiles(){
+  const rows = filtered();
+  return '<div class="tiles">' + (rows.length ? rows.map(x => {
+    const m = missingOf(x.r).length;
+    const cls = condClass(x.r.Condition);
+    return '<div class="tile" data-open="' + x.i + '">' +
+      '<div class="sn">' + esc(x.r['Serial Number']) + '</div>' +
+      '<div class="h">' + esc(x.r['Host Name'] || '—') + '</div>' +
+      '<div class="b"><span class="dot ' + cls + '"></span>' +
+      (m ? '<span class="miss">' + m + '</span>' : '') + '</div></div>';
+  }).join('') : '<div class="emptytd" style="padding:30px;text-align:center;grid-column:1/-1">Nothing here.</div>') + '</div>';
+}
+
+/* ---------------- insights overlay (J, K, L) ---------------- */
+function openInsights(){
+  $('insBody').innerHTML = analyticsPane().replace(/<div class="vhead">[\s\S]*?<\/div>/, '');
+  $('insview').classList.add('open');
+}
+function closeInsights(){ $('insview').classList.remove('open'); }
+$('ivClose').onclick = closeInsights;
+
 /* ---------------- lists view (H, I) ---------------- */
 function openLists(){ renderLists(); $('listsview').classList.add('open'); }
 function closeLists(){ $('listsview').classList.remove('open'); }
@@ -1633,6 +1818,9 @@ function viewHtml(){
     return renderHome();
   }
   if (layout === 'I') return renderFocus();
+  if (layout === 'J') return renderHero();
+  if (layout === 'K') return renderTimeline();
+  if (layout === 'L') return state.view === 'form' ? renderForm() : renderTiles();
   if (layout === 'D') return renderOnePage();
   if (layout === 'E') return renderCommand();
   if (state.view === 'form') return renderForm();
@@ -1649,11 +1837,14 @@ function currentRoot(){
        : layout === 'F' ? $('mainF')
        : layout === 'G' ? $('mainG')
        : layout === 'H' ? $('mainH')
-       : $('mainI');
+       : layout === 'I' ? $('mainI')
+       : layout === 'J' ? $('mainJ')
+       : layout === 'K' ? $('mainK')
+       : $('mainL');
 }
 
 function afterRender(){
-  if (state.view === 'form' && (layout === 'A' || layout === 'B' || layout === 'C' || layout === 'G' || layout === 'H')) wireForm();
+  if (state.view === 'form' && (layout === 'A' || layout === 'B' || layout === 'C' || layout === 'G' || layout === 'H' || layout === 'L')) wireForm();
 
   const root = currentRoot();
   if (!root) return;
@@ -1690,6 +1881,7 @@ function afterRender(){
     if (state.sortKey === k) state.sortDir = -state.sortDir; else { state.sortKey = k; state.sortDir = 1; }
     rerender();
   });
+
 
   const en = $('eNew');
   if (en) en.onclick = openFormDrawer;
@@ -1784,6 +1976,15 @@ function closeSheet(){ $('bsheet').classList.remove('open'); }
 $('bsClose').onclick = closeSheet;
 $('bsheet').onclick = e => { if (e.target === $('bsheet')) closeSheet(); };
 $('fFab').onclick = openSheet;
+$('jFab').onclick = openTakeover;
+$('kAdd').onclick = openTakeover;
+
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.L .ltabs button');
+  if (!b) return;
+  if (b.dataset.lv === 'form') { openTakeover(); return; }
+  state.view = 'home'; rerender();
+});
 
 function openTakeover(){
   // clear any inline form first, or two #formBody elements would exist and the
@@ -1845,7 +2046,10 @@ function setLayout(l){
     l === 'E' ? ['mainE'] :
     l === 'F' ? ['mainF'] :
     l === 'G' ? ['mainG'] :
-    l === 'H' ? ['mainH'] : ['mainI']
+    l === 'H' ? ['mainH'] :
+    l === 'I' ? ['mainI'] :
+    l === 'J' ? ['mainJ'] :
+    l === 'K' ? ['mainK'] : ['mainL']
   );
 
   if (l === 'B' && state.view !== 'home') state.view = 'home';
@@ -1853,9 +2057,11 @@ function setLayout(l){
   if (l === 'G' && state.view !== 'form') state.view = 'home';
   if (l === 'H' && state.view === 'list') state.view = 'home';
   if (l === 'B') state.view = 'home';
-  if (l === 'I') state.view = 'home';
+  if (l === 'I' || l === 'J' || l === 'K') state.view = 'home';
+  if (l === 'L') state.view = 'home';
   if (l !== 'H') closeLists();
   closeTakeover();
+  closeInsights();
   if (l === 'A' && state.view === 'home') state.view = 'dash';
 
   if (l === 'C') {
@@ -1890,6 +2096,7 @@ $('eSave').onclick = saveEdit;
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (document.querySelector('.combo.open')) { closeAllCombos(); return; }
+  if ($('insview').classList.contains('open')) { closeInsights(); return; }
   if ($('takeover').classList.contains('open')) { closeTakeover(); return; }
   if ($('bsheet').classList.contains('open')) { closeSheet(); return; }
   if ($('fdw').classList.contains('open')) { closeFormDrawer(); return; }
@@ -1898,7 +2105,7 @@ document.addEventListener('keydown', e => {
 
 /* after a new entry is saved, show it */
 window.__onSaved = () => {
-  if (layout === 'I' || layout === 'B') { closeTakeover(); state.view = 'home'; rerender(); return; }
+  if (['I','B','J','K','L'].indexOf(layout) >= 0) { closeTakeover(); state.view = 'home'; rerender(); return; }
   if (layout === 'F') { closeSheet(); rerender(); return; }
   if (layout === 'H') { state.view = 'home'; rerender(); return; }
   if (layout === 'D' || layout === 'E') { closeFormDrawer(); rerender(); return; }
@@ -1907,12 +2114,14 @@ window.__onSaved = () => {
   rerender();
 };
 
+/* insights buttons live in the headers, outside the view root */
+document.querySelectorAll('[data-insights]').forEach(b => b.onclick = openInsights);
+
 /* ---------------- boot ---------------- */
 function boot(){
   state.rows = ROWS.map(r => Object.assign({}, r));
-  state.view = 'form';          // the form is the point of the app - open on it
-  setLayout('A');
-  state.view = 'form';
+  setLayout('B');               // mobile tabs, final
+  state.view = 'home';
   rerender();
 }
 boot();
