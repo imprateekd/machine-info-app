@@ -918,6 +918,8 @@ async function loadFromSheet(){
 
 /* text/plain keeps this a "simple" request, so the browser sends no preflight -
    Apps Script does not answer OPTIONS and a JSON content type would fail CORS */
+let lastError = '';
+
 async function postToSheet(payload){
   try {
     const res = await fetch(SHEET_URL, {
@@ -926,10 +928,23 @@ async function postToSheet(payload){
       body: JSON.stringify(Object.assign({ key: SHARED_KEY }, payload))
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    const out = await res.json();
-    if (!out.ok) throw new Error(out.error || 'rejected');
+
+    const text = await res.text();
+
+    // Apps Script answers with an HTML error page when the function is missing
+    if (text.trim().charAt(0) === '<') {
+      if (text.indexOf('doPost') >= 0) {
+        throw new Error('the script has no doPost — redeploy a new version');
+      }
+      throw new Error('the script returned a page, not JSON');
+    }
+
+    const out = JSON.parse(text);
+    if (!out.ok) throw new Error(out.error || 'rejected by the script');
+    lastError = '';
     return { ok: true };
   } catch (err) {
+    lastError = err.message;
     console.warn('sheet write failed:', err.message);
     return { ok: false, error: err.message };
   }
@@ -2231,7 +2246,7 @@ function paintStatus(){
     snapshot: 'SNAPSHOT · sheet not reached',
     error:    'OFFLINE · showing the last snapshot'
   }[liveStatus] || '';
-  el.textContent = BUILD + ' · ' + label;
+  el.textContent = BUILD + ' · ' + label + (liveStatus === 'error' && lastError ? ' — ' + lastError : '');
 }
 
 document.addEventListener('visibilitychange', () => {
