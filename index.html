@@ -1633,7 +1633,7 @@ function saveEdit(){
    Layouts — one set of views, five app shells
    ============================================================ */
 let layout = 'A';
-const BUILD = 'build v9 · 3 Dec';
+const BUILD = 'build v16 · 3 Dec';
 
 const NAV = {
   A: [
@@ -2383,7 +2383,11 @@ function paintStatus(){
     snapshot: 'SNAPSHOT · sheet not reached',
     error:    'OFFLINE · showing the last snapshot'
   }[liveStatus] || '';
-  el.textContent = BUILD + ' · ' + label + (liveStatus === 'error' && lastError ? ' — ' + lastError : '');
+  // show which deployment this copy of the app talks to, so a stale cache is obvious
+  const api = (SHEET_URL.match(/\/s\/([^\/]+)\//) || [])[1] || '';
+  const tag = api ? api.slice(6, 12) : 'none';   // the part that differs between deployments
+  el.textContent = BUILD + ' · API ' + tag + ' · ' + label +
+    (liveStatus === 'error' && lastError ? ' — ' + lastError : '');
 }
 
 document.addEventListener('visibilitychange', () => {
