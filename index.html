@@ -885,6 +885,56 @@ const KEY_FIELDS = ['Hall Number','Serial Number','Host Name','Brand','RAM','Har
 const OPTIONS = {};
 Object.keys(BASE).forEach(k => OPTIONS[k] = BASE[k].slice());
 
+/* ============================================================
+   LIVE SHEET
+   The page talks to the Apps Script web app: GET returns the rows,
+   POST appends or updates one. Until it answers, the baked snapshot is used.
+   ============================================================ */
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxeXc-LZAxitsGcX4-yA-OCoPrVKbD2tAfMESjkA5jZoZlD2TkpSVKprtFlSQmdMPSW/exec';
+const SHARED_KEY = 'inv-prateek-2026';   // speed bump only - it is visible in the page source
+
+let liveStatus = 'snapshot';   // snapshot | live | error | saving
+
+async function loadFromSheet(){
+  try {
+    const res = await fetch(SHEET_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    const rows = data.rows || [];
+    if (rows.length) {
+      state.rows = rows;
+      liveStatus = 'live';
+      return true;
+    }
+    liveStatus = 'live';
+    return false;
+  } catch (err) {
+    liveStatus = 'error';
+    console.warn('sheet load failed:', err.message);
+    return false;
+  }
+}
+
+/* text/plain keeps this a "simple" request, so the browser sends no preflight -
+   Apps Script does not answer OPTIONS and a JSON content type would fail CORS */
+async function postToSheet(payload){
+  try {
+    const res = await fetch(SHEET_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ key: SHARED_KEY }, payload))
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || 'rejected');
+    return { ok: true };
+  } catch (err) {
+    console.warn('sheet write failed:', err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
 const state = {
   rows: [],
   view: 'dash',
@@ -1231,12 +1281,18 @@ function wireForm(){
 
     data.Timestamp = nowStamp();
     state.rows.unshift(data);
+    const added = data;
 
     body.querySelectorAll('input, textarea').forEach(el => el.value = '');
     body.querySelectorAll('.fhint').forEach(h => h.textContent = '');
     updateFormProgress();
-    toast('Entry saved', 'ok');
     if (window.__onSaved) window.__onSaved();
+
+    toast('Saving to the sheet…');
+    postToSheet({ action: 'add', row: added }).then(r => {
+      if (r.ok) { liveStatus = 'live'; toast('Saved to the sheet', 'ok'); }
+      else { liveStatus = 'error'; toast('Not saved to the sheet: ' + r.error, 'warn'); }
+    });
   };
 
   // deliberately does NOT focus: the operator decides when the keyboard opens
@@ -1457,9 +1513,15 @@ function saveEdit(){
     if (after !== el.value && el.value.trim()) fixed++;
     r[k] = after;
   });
+  const before = Object.assign({}, state.original);
   hardClose();
-  toast(fixed ? fixed + ' value(s) tidied and saved' : 'Saved', 'ok');
   rerender();
+  toast(fixed ? fixed + ' value(s) tidied — saving…' : 'Saving…');
+
+  postToSheet({ action: 'update', row: r, match: before }).then(res => {
+    if (res.ok) { liveStatus = 'live'; toast('Saved to the sheet', 'ok'); }
+    else { liveStatus = 'error'; toast('Not saved: ' + res.error, 'warn'); }
+  });
 }
 
 </script>
@@ -1951,6 +2013,7 @@ function rerender(){
   }
   renderNav();
   afterRender();
+  paintStatus();
 }
 
 /* ---------------- nav ---------------- */
@@ -2148,12 +2211,33 @@ window.__onSaved = () => {
 document.querySelectorAll('[data-insights]').forEach(b => b.onclick = openInsights);
 
 /* ---------------- boot ---------------- */
-function boot(){
-  state.rows = ROWS.map(r => Object.assign({}, r));
-  setLayout('B');               // mobile tabs, final
+async function boot(){
+  state.rows = ROWS.map(r => Object.assign({}, r));   // snapshot until the sheet answers
+  setLayout('B');
   state.view = 'home';
   rerender();
+
+  const ok = await loadFromSheet();
+  if (ok) rerender();
+  paintStatus();
 }
+
+/* a quiet line saying where the data came from */
+function paintStatus(){
+  const el = document.querySelector('.build');
+  if (!el) return;
+  const label = {
+    live:     'LIVE · from the sheet',
+    snapshot: 'SNAPSHOT · sheet not reached',
+    error:    'OFFLINE · showing the last snapshot'
+  }[liveStatus] || '';
+  el.textContent = BUILD + ' · ' + label;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  loadFromSheet().then(ok => { if (ok) rerender(); paintStatus(); });
+});
 boot();
 
 </script>
