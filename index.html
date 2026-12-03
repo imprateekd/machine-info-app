@@ -891,6 +891,68 @@ Object.keys(BASE).forEach(k => OPTIONS[k] = BASE[k].slice());
    POST appends or updates one. Until it answers, the baked snapshot is used.
    ============================================================ */
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxeXc-LZAxitsGcX4-yA-OCoPrVKbD2tAfMESjkA5jZoZlD2TkpSVKprtFlSQmdMPSW/exec';
+
+/* New entries go straight to the Google Form. That endpoint is public, needs
+   no deployment and lands in the same sheet, so adding a machine works even
+   when the Apps Script has no doPost. */
+const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScZVNeLvpcdJGAvbuoHawAfYslP_Y_TVXctZ5aLnWNFH7LLQw/formResponse';
+
+const ENTRY = {
+  'Serial Number':       'entry.259167401',
+  'Host Name':           'entry.872397527',
+  'Hall Number':         'entry.1628867147',
+  'Brand':               'entry.1903479642',
+  'Model':               'entry.1521779727',
+  'RAM':                 'entry.1399797772',
+  'Hard Disk Type':      'entry.478511172',
+  'Hard Disk Capacity':  'entry.260362351',
+  'Condition':           'entry.1248521780',
+  'Used By':             'entry.1022581761',
+  'Remarks':             'entry.205094341'
+};
+
+/* what each question actually offers - anything else has to use the Other box */
+const FORM_OPTIONS = {
+  'Hall Number':         ['Hall 1','Hall 2','Hall 3'],
+  'Brand':               ['Lenovo','Dell','Acer','Elista','Red','Virtual machine'],
+  'Model':               ['OptiPlex 7010','KVM'],
+  'RAM':                 ['2 GB','4 GB','8 GB','16 GB'],
+  'Hard Disk Type':      ['HDD','SSD'],
+  'Hard Disk Capacity':  ['128 GB','256 GB','500 GB','1 TB'],
+  'Condition':           ['Working','Not Working'],
+  'Used By':             ['Agent','Supervisor']
+};
+
+function formBody(row){
+  const p = new URLSearchParams();
+  Object.keys(ENTRY).forEach(key => {
+    const value = String(row[key] || '').trim();
+    if (!value) return;
+    const list = FORM_OPTIONS[key];
+    if (!list) { p.append(ENTRY[key], value); return; }
+    if (list.indexOf(value) >= 0) { p.append(ENTRY[key], value); return; }
+    p.append(ENTRY[key], '__other_option__');
+    p.append(ENTRY[key] + '.other_option_response', value);
+  });
+  return p.toString();
+}
+
+/* no-cors: Google sends no CORS headers, so the response is opaque. The
+   submission still lands - we simply cannot read a reply. */
+async function postToForm(row){
+  try {
+    await fetch(FORM_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: formBody(row)
+    });
+    return { ok: true };
+  } catch (err) {
+    lastError = err.message;
+    return { ok: false, error: err.message };
+  }
+}
 const SHARED_KEY = 'inv-prateek-2026';   // speed bump only - it is visible in the page source
 
 let liveStatus = 'snapshot';   // snapshot | live | error | saving
@@ -1303,10 +1365,16 @@ function wireForm(){
     updateFormProgress();
     if (window.__onSaved) window.__onSaved();
 
-    toast('Saving to the sheet…');
-    postToSheet({ action: 'add', row: added }).then(r => {
-      if (r.ok) { liveStatus = 'live'; toast('Saved to the sheet', 'ok'); }
-      else { liveStatus = 'error'; toast('Not saved to the sheet: ' + r.error, 'warn'); }
+    toast('Sending to the form…');
+    postToForm(added).then(r => {
+      if (r.ok) {
+        toast('Sent to the Google Form', 'ok');
+        // the sheet updates a moment later; pull it back in
+        setTimeout(() => loadFromSheet().then(ok => { if (ok) rerender(); paintStatus(); }), 2500);
+      } else {
+        liveStatus = 'error';
+        toast('Could not send: ' + r.error, 'warn');
+      }
     });
   };
 
