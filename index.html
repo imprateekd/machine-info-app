@@ -1352,7 +1352,10 @@ function wireCombos(root, onChange){
     // tapping the field only opens the list - no keyboard
     input.addEventListener('touchstart', e => { e.preventDefault(); openList(); }, { passive: false });
     input.addEventListener('click', e => { e.preventDefault(); openList(); });
-    input.addEventListener('focus', () => { openList(); input.blur(); });
+    // Do not blur on focus. A mouse click focuses the field first, and the blur
+    // that followed closed the menu 130ms later - the list flashed and vanished.
+    // The field is readonly, so focusing it does not raise the keyboard.
+    input.addEventListener('focus', () => { openList(); });
     input.addEventListener('input', () => {
       document.querySelectorAll('.combo.open').forEach(c => { if (c !== combo) c.classList.remove('open'); });
       build(false); combo.classList.add('open');
@@ -1370,9 +1373,12 @@ function wireCombos(root, onChange){
     input.addEventListener('blur', () => {
       const after = normalise(key, input.value);
       if (input.value.trim() && after !== input.value) input.value = after;
-      // back to picker mode so the next tap does not raise the keyboard
       input.setAttribute('readonly', '');
-      setTimeout(() => combo.classList.remove('open'), 130);
+      // only close if focus really left the field - not when it moved into the
+      // menu that is part of this same control
+      setTimeout(() => {
+        if (!combo.contains(document.activeElement)) combo.classList.remove('open');
+      }, 130);
       if (onChange) onChange();
     });
   });
