@@ -394,6 +394,24 @@
   .iv-head .x{background:transparent;border:0;color:var(--faint);font-size:22px;cursor:pointer;line-height:1;padding:0 4px}
   .iv-body{flex:1;overflow:auto;padding:14px 14px 40px;max-width:620px;margin:0 auto;width:100%}
 
+  /* "Other…" dialog */
+  .otherbg{position:fixed;inset:0;z-index:800;background:rgba(4,7,5,.78);backdrop-filter:blur(4px);
+    display:none;align-items:center;justify-content:center;padding:20px}
+  .otherbg.open{display:flex;animation:bgfade .2s ease}
+  .otherbox{background:var(--bg);border:1px solid var(--line2);border-radius:14px;width:min(340px,100%);
+    padding:18px;box-shadow:0 30px 70px -25px rgba(0,0,0,.95);animation:a1rise .2s cubic-bezier(.2,.8,.3,1)}
+  .otherttl{font-family:var(--mono);font-size:10px;letter-spacing:.13em;text-transform:uppercase;
+    color:var(--green);margin-bottom:6px}
+  .othersub{font-size:12px;color:var(--faint);margin-bottom:14px}
+  .otherbox input{width:100%;margin-bottom:14px}
+  .otheract{display:flex;gap:8px}
+  .otheract button{flex:1;font-family:var(--mono);font-size:12px;padding:11px;border-radius:8px;cursor:pointer;
+    border:1px solid transparent}
+  .otheract #otherCancel{background:transparent;color:var(--dim);border-color:var(--line2)}
+  .otheract #otherCancel:hover{color:var(--text)}
+  .otheract #otherAdd{background:rgba(95,207,138,.16);color:var(--green);border-color:rgba(95,207,138,.5)}
+  .otheract #otherAdd:hover{background:rgba(95,207,138,.26)}
+
   /* full-screen form takeover, used by the mobile layouts */
   .takeover{position:fixed;left:0;right:0;bottom:0;top:var(--top);z-index:220;background:var(--bg);
     display:none;flex-direction:column;animation:takein .22s cubic-bezier(.2,.8,.3,1)}
@@ -884,6 +902,18 @@
   <div class="iv-body" id="insBody"></div>
 </div>
 
+<div class="otherbg" id="otherBg">
+  <div class="otherbox">
+    <div class="otherttl" id="otherTitle">Add a new value</div>
+    <div class="othersub">This is added to the list for next time.</div>
+    <input type="text" id="otherInput" autocomplete="off" placeholder="Type the value">
+    <div class="otheract">
+      <button class="b-ghost" id="otherCancel">Cancel</button>
+      <button class="b-save" id="otherAdd">Add</button>
+    </div>
+  </div>
+</div>
+
 <div class="takeover" id="takeover">
   <div class="tk-head">
     <span>New entry</span>
@@ -924,6 +954,43 @@ const KEY_FIELDS = ['Hall Number','Serial Number','Host Name','Brand','RAM','Har
 
 const OPTIONS = {};
 Object.keys(BASE).forEach(k => OPTIONS[k] = BASE[k].slice());
+
+/* values added through Other survive a reload */
+const OPT_KEY = 'invmgmt.options.v1';
+
+function loadCustomOptions(){
+  try {
+    const saved = JSON.parse(localStorage.getItem(OPT_KEY) || '{}');
+    Object.keys(saved).forEach(k => {
+      if (!OPTIONS[k]) OPTIONS[k] = (BASE[k] || []).slice();
+      (saved[k] || []).forEach(v => {
+        if (!OPTIONS[k].some(o => o.toLowerCase() === String(v).toLowerCase())) OPTIONS[k].push(v);
+      });
+    });
+  } catch (e) { }
+}
+
+function saveCustomOptions(){
+  const extra = {};
+  Object.keys(OPTIONS).forEach(k => {
+    const base = (BASE[k] || []).map(x => x.toLowerCase());
+    const add = OPTIONS[k].filter(o => base.indexOf(o.toLowerCase()) < 0);
+    if (add.length) extra[k] = add;
+  });
+  try { localStorage.setItem(OPT_KEY, JSON.stringify(extra)); } catch (e) { }
+}
+
+loadCustomOptions();
+
+function addOption(key, value){
+  const v = normalise(key, value);
+  if (!v) return '';
+  if (!optionsFor(key).some(o => o.toLowerCase() === v.toLowerCase())) {
+    OPTIONS[key] = optionsFor(key).concat([v]);
+    saveCustomOptions();
+  }
+  return v;
+}
 
 /* ============================================================
    LIVE SHEET
@@ -1202,7 +1269,6 @@ function wireCombos(root, onChange){
     const input = combo.querySelector('input');
     const menu = combo.querySelector('.combo-menu');
 
-    let typing = false;
 
     const build = (filter) => {
       const after = normalise(key, input.value.trim());
@@ -1214,11 +1280,7 @@ function wireCombos(root, onChange){
         (o === after ? '<span class="tick">✓</span>' : '') + '</div>').join('');
       if (!shown.length) html += '<div class="combo-empty">No match — choose Other to add it</div>';
 
-      if (typing && after && !list.some(o => o.toLowerCase() === after.toLowerCase())) {
-        html += '<div class="combo-add" data-new="' + esc(after) + '"><span class="plus">+</span> Add “' + esc(after) + '”</div>';
-      } else if (!typing) {
-        html += '<div class="combo-type"><span class="pen">✎</span> Other…</div>';
-      }
+      html += '<div class="combo-type"><span class="pen">✎</span> Other…</div>';
       menu.innerHTML = html;
 
       menu.querySelectorAll('.combo-opt').forEach(o => {
@@ -1233,19 +1295,14 @@ function wireCombos(root, onChange){
       const typeRow = menu.querySelector('.combo-type');
       if (typeRow) typeRow.onmousedown = e => {
         e.preventDefault();
-        enableTyping();
+        combo.classList.remove('open');
+        askOther(key, v => {
+          input.value = v;
+          input.dispatchEvent(new Event('input'));
+          if (onChange) onChange();
+        });
       };
 
-      const add = menu.querySelector('.combo-add');
-      if (add) add.onmousedown = e => {
-        e.preventDefault();
-        const v = add.dataset.new;
-        OPTIONS[key] = optionsFor(key).concat([v]);
-        input.value = v;
-        input.dispatchEvent(new Event('input'));
-        combo.classList.remove('open');
-        toast('Added “' + v + '” to ' + key);
-      };
 
       menu.classList.remove('up');
       const r = menu.getBoundingClientRect();
@@ -1277,29 +1334,15 @@ function wireCombos(root, onChange){
       combo.classList.add('open');
     }
 
-    function enableTyping(){
-      typing = true;
-      input.removeAttribute('readonly');
-      input.value = '';              // "Other" means a fresh value, not an edit
-      input.focus();
-      build(false);                  // show every option while they type
-      combo.classList.add('open');
-    }
+    /* Other is handled by a dialog - see askOther() */
 
     // tapping the field only opens the list - no keyboard
-    input.addEventListener('touchstart', e => {
-      if (!typing) { e.preventDefault(); openList(); }
-    }, { passive: false });
-    input.addEventListener('click', e => {
-      if (!typing) { e.preventDefault(); openList(); }
-    });
-    input.addEventListener('focus', () => {
-      if (typing) { build(true); combo.classList.add('open'); }
-      else { openList(); input.blur(); }
-    });
+    input.addEventListener('touchstart', e => { e.preventDefault(); openList(); }, { passive: false });
+    input.addEventListener('click', e => { e.preventDefault(); openList(); });
+    input.addEventListener('focus', () => { openList(); input.blur(); });
     input.addEventListener('input', () => {
       document.querySelectorAll('.combo.open').forEach(c => { if (c !== combo) c.classList.remove('open'); });
-      build(true); combo.classList.add('open');
+      build(false); combo.classList.add('open');
       if (onChange) onChange();
     });
     input.addEventListener('keydown', e => {
@@ -1315,7 +1358,6 @@ function wireCombos(root, onChange){
       const after = normalise(key, input.value);
       if (input.value.trim() && after !== input.value) input.value = after;
       // back to picker mode so the next tap does not raise the keyboard
-      typing = false;
       input.setAttribute('readonly', '');
       setTimeout(() => combo.classList.remove('open'), 130);
       if (onChange) onChange();
@@ -1561,6 +1603,41 @@ function renderLists(){
     toast('Lists reset');
   };
 }
+
+/* ---------------- the "Other…" dialog ---------------- */
+let otherCb = null;
+
+function askOther(key, cb){
+  otherCb = cb;
+  $('otherTitle').textContent = 'Add a ' + key.toLowerCase();
+  $('otherInput').value = '';
+  $('otherBg').classList.add('open');
+  setTimeout(() => { try { $('otherInput').focus(); } catch (e) { } }, 80);
+}
+
+function closeOther(){
+  $('otherBg').classList.remove('open');
+  otherCb = null;
+}
+
+function commitOther(){
+  const key = ($('otherTitle').textContent || '').replace(/^add a /i, '');
+  const raw = $('otherInput').value.trim();
+  if (!raw) { closeOther(); return; }
+
+  // find the real field name from the title we set
+  const field = Object.keys(BASE).find(k => k.toLowerCase() === key.toLowerCase()) || key;
+  const v = addOption(field, raw);
+  const cb = otherCb;
+  closeOther();
+  if (v && cb) cb(v);
+  if (v) toast('“' + v + '” added to ' + field, 'ok');
+}
+
+$('otherAdd').onclick = commitOther;
+$('otherCancel').onclick = closeOther;
+$('otherBg').onclick = e => { if (e.target === $('otherBg')) closeOther(); };
+$('otherInput').addEventListener('keydown', e => { if (e.key === 'Enter') commitOther(); });
 
 /* ---------------- edit popup ---------------- */
 function openEdit(i){
