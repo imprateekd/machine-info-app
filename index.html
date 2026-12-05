@@ -758,6 +758,19 @@
 
   @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
+  /* first paint: placeholders, not the bundled demo rows */
+  .loadingview{padding:14px}
+  .lkpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .lkpi{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:16px 12px}
+  .lbar{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:14px 12px;margin-bottom:10px}
+  .lpane{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:14px 12px}
+  .lskel{height:10px;border-radius:4px;margin-bottom:9px;
+    background:linear-gradient(90deg,#131b16 25%,#1b2620 50%,#131b16 75%);
+    background-size:200% 100%;animation:lshimmer 1.3s linear infinite}
+  @keyframes lshimmer{to{background-position:-200% 0}}
+  .lmsg{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--faint);text-align:center;margin-top:16px}
+
   /* selection */
   .B table th.pick, .B table td.pick{width:30px;padding-right:0}
   .B .box{display:inline-block;width:16px;height:16px;border-radius:5px;
@@ -1289,14 +1302,10 @@ async function loadFromSheet(){
     if (data.retention) state.retention = data.retention;
     if (typeof data.binCount === 'number') state.binCount = data.binCount;
 
-    if (rows.length) {
-      state.rows = rows;
-      liveStatus = 'live';
-      if (added && typeof rerender === 'function') setTimeout(() => rerender(), 0);
-      return true;
-    }
+    state.rows = rows;              // an empty sheet is still a successful read
     liveStatus = 'live';
-    return false;
+    if (added && typeof rerender === 'function') setTimeout(() => rerender(), 0);
+    return true;
   } catch (err) {
     liveStatus = 'error';
     console.warn('sheet load failed:', err.message);
@@ -1353,6 +1362,7 @@ const state = {
   original: null,
   sel: [],
   selMode: false,
+  loaded: false,
   bin: [],
   retention: 30
 };
@@ -2266,7 +2276,7 @@ function saveEdit(){
    Layouts — one set of views, five app shells
    ============================================================ */
 let layout = 'A';
-const BUILD = 'build v32 · 6 Dec';
+const BUILD = 'build v33 · 6 Dec';
 
 const NAV = {
   A: [
@@ -2340,6 +2350,21 @@ function analyticsPanels(){
 }
 
 /* ---------------- merged home: counters + records in one scroll ---------------- */
+function renderLoading(){
+  const sk = (w) => '<div class="lskel" style="width:' + w + '%"></div>';
+  return '<div class="loadingview">' +
+    '<div class="lkpis">' +
+      '<div class="lkpi">' + sk(45) + '</div>' +
+      '<div class="lkpi">' + sk(45) + '</div>' +
+      '<div class="lkpi">' + sk(45) + '</div>' +
+      '<div class="lkpi">' + sk(45) + '</div>' +
+    '</div>' +
+    '<div class="lbar">' + sk(100) + '</div>' +
+    '<div class="lpane">' + sk(60) + sk(80) + sk(50) + '</div>' +
+    '<p class="lmsg">Reading the sheet…</p>' +
+  '</div>';
+}
+
 function renderHome(){
   const halls = counts('Hall Number');
   const working = state.rows.filter(r => r.Condition === 'Working').length;
@@ -2677,6 +2702,7 @@ function viewHtml(){
   if (layout === 'B') {
     if (state.view === 'form') return renderForm();
     if (state.view === 'bin') return renderBin();
+    if (!state.loaded) return renderLoading();
     return renderHome();
   }
   if (layout === 'F') return renderCards();
@@ -2766,7 +2792,7 @@ function rerender(){
   if (layout === 'B') {
     $('cntB').textContent = state.selMode
       ? state.sel.length + ' selected'
-      : state.rows.length + ' records';
+      : (state.loaded ? state.rows.length + ' records' : 'loading…');
     $('cntB').classList.toggle('sel', !!state.selMode);
   }
   if (layout === 'F') {
@@ -3165,14 +3191,22 @@ function animateBrand(){
 }
 
 async function boot(){
-  state.rows = ROWS.map(r => Object.assign({}, r));   // snapshot until the sheet answers
+  // Do not paint the bundled snapshot first: it showed 41 demo rows for a
+  // second before the real 343 arrived, which looked like the data had changed.
+  state.rows = [];
+  state.loaded = false;
   setLayout('B');
   state.view = 'home';
   rerender();
   animateBrand();
 
   const ok = await loadFromSheet();
-  if (ok) rerender();
+  state.loaded = true;
+  if (!ok) {
+    // offline: fall back to the bundled copy so the screen is not blank
+    state.rows = ROWS.map(r => Object.assign({}, r));
+  }
+  rerender();
   paintStatus();
 }
 
