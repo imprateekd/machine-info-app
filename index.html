@@ -1407,7 +1407,7 @@ function formFields(){
             '<div class="fhint" data-hint="' + id + '"></div></div>';
         }
         const isBase = !!BASE[k];
-        const required = (k === 'Serial Number' || k === 'Host Name');
+        const required = false;   // no field is compulsory
         return '<div class="fld' + (isBase ? '' : '') + '"><label>' + esc(k) +
           (required ? ' <span class="req">*</span>' : '') + '</label>' +
           (isBase
@@ -1471,10 +1471,18 @@ function wireForm(){
       data[k] = el ? normalise(k, el.value) : '';
     });
 
-    if (!data['Serial Number']) { toast('Serial number is required', 'warn'); focusField('Serial Number'); return; }
-    if (!data['Host Name']) { toast('Host name is required', 'warn'); focusField('Host Name'); return; }
-    if (state.rows.some(r => r['Serial Number'] === data['Serial Number'])) {
-      toast('That serial is already recorded', 'warn'); focusField('Serial Number'); return;
+    // Nothing is compulsory - a blank field stays blank.
+    // The only thing checked is the serial, and only when one was typed.
+    const serial = String(data['Serial Number'] || '').trim().toUpperCase();
+    if (serial) {
+      const clash = state.rows.find(r =>
+        String(r['Serial Number'] || '').trim().toUpperCase() === serial);
+      if (clash) {
+        toast('Serial ' + serial + ' is already recorded' +
+          (clash['Host Name'] ? ' — ' + clash['Host Name'] : ''), 'warn');
+        focusField('Serial Number');
+        return;
+      }
     }
 
     data.Timestamp = nowStamp();
