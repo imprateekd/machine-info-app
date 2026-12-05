@@ -2013,9 +2013,11 @@ async function setRetention(days){
 
 /* ---------------- the "Other…" dialog ---------------- */
 let otherCb = null;
+let otherKey = null;
 
 function askOther(key, cb){
   otherCb = cb;
+  otherKey = key;                     // remember the real field name
   $('otherTitle').textContent = 'Add a ' + key.toLowerCase();
   $('otherInput').value = '';
   $('otherBg').classList.add('open');
@@ -2028,12 +2030,13 @@ function closeOther(){
 }
 
 function commitOther(){
-  const key = ($('otherTitle').textContent || '').replace(/^add a /i, '');
   const raw = $('otherInput').value.trim();
   if (!raw) { closeOther(); return; }
 
-  // find the real field name from the title we set
-  const field = Object.keys(BASE).find(k => k.toLowerCase() === key.toLowerCase()) || key;
+  // use the key captured when the dialog opened - reading it back out of the
+  // title turned "Model" into "model", so the value was filed under a field
+  // that does not exist and never appeared in the list
+  const field = otherKey || ($('otherTitle').textContent || '').replace(/^add a /i, '');
   const v = addOption(field, raw);
   const cb = otherCb;
   closeOther();
@@ -2197,7 +2200,7 @@ function saveEdit(){
    Layouts — one set of views, five app shells
    ============================================================ */
 let layout = 'A';
-const BUILD = 'build v29 · 5 Dec';
+const BUILD = 'build v30 · 5 Dec';
 
 const NAV = {
   A: [
