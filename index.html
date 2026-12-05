@@ -631,6 +631,13 @@
     color:var(--green);border-color:rgba(95,207,138,.5)}
   .btn.primary:hover{background:rgba(95,207,138,.28)}
   .btn.ghost{background:transparent;color:var(--dim);border-color:var(--line2)}
+
+  /* the save button reports its own result - the app cannot read Google's reply */
+  .btn.saving{background:rgba(95,207,138,.10);color:var(--dim);border-color:var(--line2);cursor:default}
+  .btn.saved{background:var(--green);color:#04150c;border-color:transparent;
+    animation:savedpop .34s cubic-bezier(.2,1.3,.4,1)}
+  @keyframes savedpop{0%{transform:scale(1)}45%{transform:scale(1.035)}100%{transform:scale(1)}}
+  .btn.failed{background:rgba(231,72,86,.16);color:var(--red);border-color:rgba(231,72,86,.5)}
   .btn.ghost:hover{color:var(--text)}
 
   /* ---------------- combobox ---------------- */
@@ -1535,22 +1542,41 @@ function wireForm(){
     }
 
     data.Timestamp = nowStamp();
-    state.rows.unshift(data);
     const added = data;
 
-    body.querySelectorAll('input, textarea').forEach(el => el.value = '');
-    body.querySelectorAll('.fhint').forEach(h => h.textContent = '');
-    updateFormProgress();
-    if (window.__onSaved) window.__onSaved();
+    // The button reports the result. Nothing else happens until it has:
+    // __onSaved closes the form, so it must not run before the confirmation.
+    const setState = (cls, label) => {
+      const b = $('fSave');
+      if (!b) return null;
+      b.classList.remove('saving', 'saved', 'failed');
+      if (cls) b.classList.add(cls);
+      b.textContent = label;
+      return b;
+    };
 
-    toast('Sending to the form…');
+    const first = setState('saving', 'Saving…');
+    if (first) first.disabled = true;
+
     postToForm(added).then(r => {
       if (r.ok) {
-        toast('Sent to the Google Form', 'ok');
+        state.rows.unshift(added);                 // it is in the list now
+        const b = setState('saved', '✓ Saved');
+        if (b) b.disabled = true;
+
+        setTimeout(() => {
+          body.querySelectorAll('input, textarea').forEach(el => el.value = '');
+          body.querySelectorAll('.fhint').forEach(h => h.textContent = '');
+          updateFormProgress();
+          if (window.__onSaved) window.__onSaved();   // closes the form, back to the list
+        }, 900);
+
         // the sheet updates a moment later; pull it back in
         setTimeout(() => loadFromSheet().then(ok => { if (ok) rerender(); paintStatus(); }), 2500);
       } else {
         liveStatus = 'error';
+        const b = setState('failed', 'Not saved — tap to retry');
+        if (b) b.disabled = false;
         toast('Could not send: ' + r.error, 'warn');
       }
     });
@@ -1817,20 +1843,47 @@ function saveEdit(){
   });
 
   const wanted = Object.assign({}, r);
-  hardClose();
-  rerender();
-  toast(fixed ? fixed + ' value(s) tidied — saving…' : 'Saving…');
+
+  // the button reports the result; the popup only closes once the sheet agrees
+  const btn = $('eSave');
+  const idle = btn.textContent;
+  const setState = (cls, label) => {
+    btn.classList.remove('saving', 'saved', 'failed');
+    if (cls) btn.classList.add(cls);
+    btn.textContent = label;
+  };
+  btn.disabled = true;
+  setState('saving', fixed ? 'Tidying…' : 'Saving…');
 
   sendToSheet({ action: 'update', row: wanted, match: match }).then(async res => {
-    if (!res.sent) { toast('Could not reach the sheet', 'warn'); return; }
+    if (!res.sent) {
+      setState('failed', 'Not saved — tap to retry');
+      btn.disabled = false;
+      toast('Could not reach the sheet', 'warn');
+      return;
+    }
 
     const chk = await verifySheet(() => {
       const now = state.rows.find(x => x['Serial Number'] === wanted['Serial Number']);
       return now && String(now['Hall Number'] || '') === String(wanted['Hall Number'] || '');
     });
 
-    if (chk.confirmed) { liveStatus = 'live'; toast('Saved to the sheet', 'ok'); }
-    else { liveStatus = 'error'; lastError = 'the sheet did not change'; toast('Not saved — the sheet still has the old values', 'warn'); }
+    if (chk.confirmed) {
+      liveStatus = 'live';
+      setState('saved', '✓ Saved');
+      setTimeout(() => {
+        setState(null, idle);
+        btn.disabled = true;      // nothing to save until the next edit
+        hardClose();
+        rerender();
+      }, 800);
+    } else {
+      liveStatus = 'error';
+      lastError = 'the sheet did not change';
+      setState('failed', 'Not saved — tap to retry');
+      btn.disabled = false;
+      toast('Not saved — the sheet still has the old values', 'warn');
+    }
     paintStatus();
   });
 }
@@ -1841,7 +1894,7 @@ function saveEdit(){
    Layouts — one set of views, five app shells
    ============================================================ */
 let layout = 'A';
-const BUILD = 'build v26 · 5 Dec';
+const BUILD = 'build v27 · 5 Dec';
 
 const NAV = {
   A: [
