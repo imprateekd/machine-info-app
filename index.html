@@ -1430,6 +1430,12 @@ function renderForm(){
 
 function updateFormProgress(){ /* no progress chrome any more */ }
 
+/* the wrapper carries data-key too, so always ask for the real control */
+function fieldInput(scope, key){
+  if (!scope) return null;
+  return scope.querySelector('input[data-key="' + key + '"], textarea[data-key="' + key + '"]');
+}
+
 function wireForm(){
   const body = $('formBody');
   if (!body) return;
@@ -1467,7 +1473,9 @@ function wireForm(){
   $('fSave').onclick = () => {
     const data = {};
     ORDER.forEach(k => {
-      const el = body.querySelector('[data-key="' + k + '"]');
+      // the wrapper .combo also carries data-key, and it has no .value - asking
+      // for the first match returned the div and every dropdown read as blank
+      const el = body.querySelector('input[data-key="' + k + '"], textarea[data-key="' + k + '"]');
       data[k] = el ? normalise(k, el.value) : '';
     });
 
@@ -1508,7 +1516,9 @@ function wireForm(){
   };
 
   // deliberately does NOT focus: the operator decides when the keyboard opens
-  function focusField(k){ }
+  function focusField(k){
+    // deliberately does not focus (the operator decides when the keyboard opens)
+  }
 }
 
 /* ---------------- dashboard ---------------- */
