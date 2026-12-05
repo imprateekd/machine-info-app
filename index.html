@@ -1980,17 +1980,29 @@ async function loadBin(){
   } catch (e) { return false; }
 }
 
+/* Restore leaves the bin list immediately and is confirmed in the background */
 async function restoreFromBin(row){
-  toast('Restoring…');
+  const serial = row['Serial Number'];
+
+  state.bin = state.bin.filter(b => !(b['Serial Number'] === serial && b['Original Timestamp'] === row['Original Timestamp']));
+  rerender();
+
   const res = await sendToSheet({
     action: 'restore',
-    match: { 'Serial Number': row['Serial Number'], 'Original Timestamp': row['Original Timestamp'] }
+    match: { 'Serial Number': serial, 'Original Timestamp': row['Original Timestamp'] }
   });
-  if (!res.sent) { toast('Could not reach the sheet', 'warn'); return; }
-  await loadBin();
+
+  if (!res.sent) {
+    state.bin.push(row);                 // put it back in the bin list
+    rerender();
+    toast('Could not reach the sheet', 'warn');
+    return;
+  }
+
   await loadFromSheet();
+  await loadBin();
   rerender();
-  toast('Restored ' + (row['Serial Number'] || ''), 'ok');
+  toast('Restored ' + (serial || ''), 'ok');
 }
 
 async function purgeBin(){
@@ -2200,7 +2212,7 @@ function saveEdit(){
    Layouts — one set of views, five app shells
    ============================================================ */
 let layout = 'A';
-const BUILD = 'build v30 · 5 Dec';
+const BUILD = 'build v31 · 6 Dec';
 
 const NAV = {
   A: [
@@ -2938,58 +2950,68 @@ $('eSave').onclick = saveEdit;
 /* Delete refuses unless the sheet accepts it: a row that only disappears from
    this screen would be back on the next reload, which is worse than not
    deleting at all. */
+/* Delete is optimistic: the popup closes and the row leaves the list at once,
+   and the sheet is told in the background. Waiting for the round trip meant the
+   operator sat watching "Deleting..." with the whole app blocked. */
 async function deleteEntry(){
   if (state.editing == null) return;
+
   const row = state.rows[state.editing];
-  const snapshot = Object.assign({}, row);          // kept so Undo can put it back
+  const snapshot = Object.assign({}, row);
   const serial = row['Serial Number'];
   const stamp = row.Timestamp;
+  const at = state.editing;
 
-  const btn = $('eDelete');
-  btn.disabled = true;
-  btn.textContent = 'Deleting…';
-  toast('Deleting…');
-
-  const res = await sendToSheet({ action: 'delete', match: state.original });
-
-  if (!res.sent) {
-    btn.disabled = false; btn.textContent = 'Delete this entry';
-    toast('Could not reach the sheet', 'warn');
-    return;
-  }
-
-  const chk = await verifySheet(() => !state.rows.some(x =>
-    x['Serial Number'] === serial && String(x.Timestamp) === String(stamp)));
-
-  btn.disabled = false;
-  btn.textContent = 'Delete this entry';
-
-  if (!chk.confirmed) {
-    toast('Not deleted — ' + (chk.reason || 'the row is still in the sheet'), 'warn');
-    liveStatus = 'error';
-    lastError = chk.reason || 'the row is still in the sheet';
-    paintStatus();
-    return;
-  }
-
-  const i = state.rows.findIndex(x => x['Serial Number'] === serial && String(x.Timestamp) === String(stamp));
-  if (i >= 0) state.rows.splice(i, 1);
+  state.rows.splice(at, 1);
   hardClose();
   rerender();
 
-  showUndo('Deleted ' + (serial || 'entry'), async () => {
-    hideUndo();
-    toast('Restoring…');
-    // re-add with the original timestamp so the row comes back exactly as it was
-    const back = await sendToSheet({ action: 'add', row: snapshot });
-    if (!back.sent) { toast('Could not reach the sheet', 'warn'); return; }
+  showUndo('Deleted ' + (serial || 'entry'), () => undoDelete(snapshot), 9000);
 
-    const ok = await verifySheet(() => state.rows.some(x =>
-      x['Serial Number'] === serial && String(x.Timestamp) === String(stamp)));
-    if (ok.confirmed) { toast('Restored', 'ok'); }
-    else { toast('Could not restore — add it again manually', 'warn'); }
-    paintStatus();
-  }, 9000);
+  const sent = sendToSheet({ action: 'delete', match: { 'Serial Number': serial, Timestamp: stamp } });
+  state.lastDelete = sent;
+
+  const res = await sent;
+
+  if (!res.sent) {
+    // put it back where it was - nothing reached the sheet
+    state.rows.splice(Math.min(at, state.rows.length), 0, snapshot);
+    hideUndo();
+    rerender();
+    toast('Not deleted — the sheet was not reachable', 'warn');
+    return;
+  }
+
+  // confirm quietly; if the row is still there the reload puts it back
+  verifySheet(() => !state.rows.some(x =>
+    x['Serial Number'] === serial && String(x.Timestamp) === String(stamp))).then(chk => {
+    if (!chk.confirmed) {
+      liveStatus = 'error';
+      lastError = 'the row is still in the sheet';
+      hideUndo();                       // the row is back, so there is nothing to undo
+      paintStatus();
+      rerender();
+      toast('The delete did not stick — the row is back', 'warn');
+    }
+  });
+}
+
+/* undo waits for the delete to land, then pulls the row back out of the bin */
+async function undoDelete(snapshot){
+  hideUndo();
+  try { await (state.lastDelete || Promise.resolve()); } catch (e) { }
+
+  const res = await sendToSheet({
+    action: 'restore',
+    match: { 'Serial Number': snapshot['Serial Number'], 'Original Timestamp': snapshot.Timestamp }
+  });
+
+  if (!res.sent) { toast('Could not reach the sheet', 'warn'); return; }
+
+  await loadFromSheet();
+  rerender();
+  toast('Restored ' + (snapshot['Serial Number'] || ''), 'ok');
+  paintStatus();
 }
 
 $('undoBtn').onclick = () => { if (undoHandler) undoHandler(); };
@@ -3007,28 +3029,50 @@ document.addEventListener('keydown', e => {
 });
 
 /* delete every selected row, one request per row so a failure is isolated */
-async function deleteSelected(){
+/* bulk delete is optimistic too - the list empties immediately and the sheet
+   is told row by row in the background */
+function deleteSelected(){
   const rows = selectedRows();
   if (!rows.length) return;
 
-  const btn = $('selDelete');
-  btn.disabled = true;
-  btn.textContent = 'Deleting…';
+  const snapshots = rows.map(r => Object.assign({}, r));
+  const keys = snapshots.map(rowKey);
 
-  let done = 0, failed = 0;
-  for (const r of rows) {
-    const res = await sendToSheet({ action: 'delete', match: { 'Serial Number': r['Serial Number'], Timestamp: r.Timestamp } });
-    if (res.sent) { done++; state.rows = state.rows.filter(x => rowKey(x) !== rowKey(r)); }
-    else failed++;
-  }
-
+  state.rows = state.rows.filter(r => keys.indexOf(rowKey(r)) < 0);
   state.selMode = false;
   state.sel = [];
-  btn.disabled = false;
-  btn.textContent = 'Delete';
-  await loadBin();
   rerender();
-  toast(done + ' moved to the bin' + (failed ? ', ' + failed + ' failed' : ''), failed ? 'warn' : 'ok');
+
+  const n = snapshots.length;
+  showUndo('Deleted ' + n + ' entr' + (n === 1 ? 'y' : 'ies'), () => undoDeleteMany(snapshots), 9000);
+
+  // one request for the whole batch, not one per row
+  state.lastDelete = sendToSheet({
+    action: 'bulkDelete',
+    matches: snapshots.map(s => ({ 'Serial Number': s['Serial Number'], Timestamp: s.Timestamp }))
+  }).then(async res => {
+    if (!res.sent) {
+      toast('Could not reach the sheet — the rows are back', 'warn');
+      hideUndo();
+      await loadFromSheet();
+      rerender();
+    }
+  });
+}
+
+async function undoDeleteMany(snapshots){
+  hideUndo();
+  try { await (state.lastDelete || Promise.resolve()); } catch (e) { }
+
+  const res = await sendToSheet({
+    action: 'bulkRestore',
+    matches: snapshots.map(s => ({ 'Serial Number': s['Serial Number'], 'Original Timestamp': s.Timestamp }))
+  });
+
+  await loadFromSheet();
+  rerender();
+  toast(res.sent ? 'Restored ' + snapshots.length : 'Could not reach the sheet', res.sent ? 'ok' : 'warn');
+  paintStatus();
 }
 
 /* after a new entry is saved, show it */
