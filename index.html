@@ -758,6 +758,79 @@
 
   @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
+  /* selection */
+  .B table th.pick, .B table td.pick{width:30px;padding-right:0}
+  .B .box{display:inline-block;width:16px;height:16px;border-radius:5px;
+    border:1px solid rgba(180,220,195,.35);position:relative}
+  .B .box.on{background:var(--green);border-color:var(--green)}
+  .B .box.on:after{content:'✓';position:absolute;inset:0;display:flex;align-items:center;
+    justify-content:center;font-size:11px;color:#04150c;font-weight:700}
+  .B tr.picked{background:rgba(95,207,138,.09)}
+  .B .cnt.sel{color:var(--green)}
+  .B tr[data-key]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+  .selbar{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom,0px));
+    transform:translate(-50%,26px);z-index:940;display:none;align-items:center;gap:8px;
+    padding:10px 12px;border-radius:12px;background:#121a15;border:1px solid var(--line2);
+    box-shadow:0 24px 50px -20px rgba(0,0,0,.95);max-width:calc(100vw - 28px);
+    transition:transform .22s cubic-bezier(.2,.8,.3,1),opacity .22s}
+  .selbar.on{display:flex;transform:translate(-50%,0)}
+  .selbar span{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;margin-right:2px}
+  .sbbtn{font-family:var(--mono);font-size:11.5px;padding:8px 13px;border-radius:8px;cursor:pointer;
+    background:rgba(95,207,138,.14);color:var(--green);border:1px solid rgba(95,207,138,.45);white-space:nowrap}
+  .sbbtn.danger{background:rgba(231,72,86,.14);color:var(--red);border-color:rgba(231,72,86,.45)}
+  .sbcancel{background:none;border:0;color:var(--faint);font-size:16px;cursor:pointer;padding:0 4px}
+
+  .bulkbg{position:fixed;inset:0;z-index:820;background:rgba(4,7,5,.78);backdrop-filter:blur(4px);
+    display:none;align-items:center;justify-content:center;padding:16px}
+  .bulkbg.open{display:flex;animation:bgfade .2s ease}
+  .bulkbox{background:var(--bg);border:1px solid var(--line2);border-radius:14px;
+    width:min(420px,100%);max-height:86vh;display:flex;flex-direction:column;
+    animation:a1rise .2s cubic-bezier(.2,.8,.3,1)}
+  .bulkhead{display:flex;align-items:center;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+  .bulkhead span{font-family:var(--mono);font-size:13px;color:#f3f8f5;flex:1}
+  .bulkhead .bx{background:none;border:0;color:var(--faint);font-size:20px;cursor:pointer;line-height:1}
+  .bulksub{font-size:11.5px;color:var(--faint);margin:10px 16px 4px}
+  .bulkbody{padding:8px 16px 14px;overflow:auto;flex:1}
+  .bulkrow{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+  .bulkrow label{flex:0 0 108px;font-family:var(--mono);font-size:9px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--faint)}
+  .bulkrow select{flex:1;background:var(--surface2);border:1px solid var(--line2);border-radius:8px;
+    padding:9px 10px;color:var(--text);font-family:var(--mono);font-size:11.5px;appearance:none}
+  .bulkact{display:flex;gap:8px;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));
+    border-top:1px solid var(--line2);background:rgba(8,11,9,.97)}
+  .bulkact .btn{flex:1}
+
+  /* bin */
+  .binchip{margin-left:8px;background:var(--surface2);border:1px solid var(--line2);border-radius:9px;
+    color:var(--dim);font-size:14px;padding:0 10px;cursor:pointer;position:relative;line-height:1}
+  .binchip span{font-family:var(--mono);font-size:9px;color:var(--green);margin-left:3px;vertical-align:top}
+  .binview{padding:14px}
+  .bhead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .bhead h2{font-family:var(--mono);font-size:14px;color:#f3f8f5;margin:0;flex:1;font-weight:600}
+  .backbtn{background:none;border:0;color:var(--green);font-family:var(--mono);font-size:12px;cursor:pointer;padding:0}
+  .bcnt{font-family:var(--mono);font-size:11px;color:var(--faint)}
+  .retrow{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:12px}
+  .retrow label{display:block;font-family:var(--mono);font-size:9px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--faint);margin-bottom:8px}
+  .retctl{display:flex;align-items:center;gap:8px}
+  .retctl input{width:70px;background:var(--surface2);border:1px solid var(--line2);border-radius:8px;
+    padding:8px 10px;color:var(--text);font-family:var(--mono);font-size:12px}
+  .retctl span{font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .binlist{background:var(--surface);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+  .binrow{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid var(--line)}
+  .binrow:last-child{border-bottom:0}
+  .bininfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .bsn{font-family:var(--mono);font-size:11.5px;color:#eef4f0}
+  .bhost{font-family:var(--mono);font-size:10px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bmeta{font-size:10px;color:var(--faint)}
+  .binact{display:flex;align-items:center;gap:8px;flex:none}
+  .bdays{font-family:var(--mono);font-size:10px;color:var(--amber)}
+  .binempty{font-size:12px;color:var(--faint);line-height:1.6;text-align:center;padding:30px 10px}
+  .dangerfull{width:100%;margin-top:12px;font-family:var(--mono);font-size:12px;padding:12px;
+    border-radius:10px;cursor:pointer;background:rgba(231,72,86,.12);color:var(--red);
+    border:1px solid rgba(231,72,86,.45)}
+
   /* undo bar: delete happens at once, with a way back */
   .undo-bar{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom,0px));transform:translate(-50%,26px);z-index:950;
     display:none;align-items:center;gap:14px;max-width:calc(100vw - 32px);
@@ -983,6 +1056,28 @@
   <div class="lv-body" id="listsBody"></div>
 </div>
 
+<div class="selbar" id="selBar">
+  <span id="selCount">0 selected</span>
+  <button class="sbbtn" id="selEdit">Edit</button>
+  <button class="sbbtn danger" id="selDelete">Delete</button>
+  <button class="sbcancel" id="selCancel">✕</button>
+</div>
+
+<div class="bulkbg" id="bulkBg">
+  <div class="bulkbox">
+    <div class="bulkhead">
+      <span id="bulkTitle">Edit entries</span>
+      <button class="bx" id="bulkClose">×</button>
+    </div>
+    <p class="bulksub" id="bulkSub">Only the fields you set here are changed.</p>
+    <div class="bulkbody" id="bulkBody"></div>
+    <div class="bulkact">
+      <button class="btn ghost" id="bulkCancel">Cancel</button>
+      <button class="btn primary" id="bulkApply">Apply</button>
+    </div>
+  </div>
+</div>
+
 <div class="undo-bar" id="undoBar">
   <span id="undoTx"></span>
   <button id="undoBtn">Undo</button>
@@ -1174,6 +1269,10 @@ async function verifySheet(predicate){
   return { confirmed: predicate(), reason: '' };
 }
 
+function rowKey(r){
+  return String(r['Serial Number'] || '') + '|' + String(r.Timestamp || '');
+}
+
 const state = {
   rows: [],
   view: 'dash',
@@ -1183,7 +1282,11 @@ const state = {
   sortKey: 'Timestamp',
   sortDir: -1,
   editing: null,
-  original: null
+  original: null,
+  sel: [],
+  selMode: false,
+  bin: [],
+  retention: 30
 };
 
 const $ = id => document.getElementById(id);
@@ -1708,6 +1811,162 @@ function renderLists(){
   };
 }
 
+/* ---------------- multi-select ---------------- */
+
+function selMode(on){
+  state.selMode = !!on;
+  if (!on) state.sel = [];
+  rerender();
+}
+
+function toggleSel(key){
+  const i = state.sel.indexOf(key);
+  if (i >= 0) state.sel.splice(i, 1);
+  else state.sel.push(key);
+  if (!state.sel.length) state.selMode = false;
+  rerender();
+}
+
+function selectedRows(){
+  return state.rows.filter(r => state.sel.indexOf(rowKey(r)) >= 0);
+}
+
+/* long press on a row starts selecting; a plain tap still opens it */
+function wireLongPress(scope){
+  scope.querySelectorAll('tbody tr[data-key]').forEach(tr => {
+    let timer = null, moved = false;
+
+    const start = e => {
+      if (state.selMode) return;                 // tapping already toggles
+      moved = false;
+      timer = setTimeout(() => {
+        if (moved) return;
+        state.selMode = true;
+        state.sel = [tr.dataset.key];
+        try { navigator.vibrate && navigator.vibrate(12); } catch (err) { }
+        rerender();
+      }, 480);
+    };
+    const cancel = () => { clearTimeout(timer); };
+
+    tr.addEventListener('touchstart', start, { passive: true });
+    tr.addEventListener('touchend', cancel);
+    tr.addEventListener('touchmove', () => { moved = true; cancel(); }, { passive: true });
+    tr.addEventListener('mousedown', start);
+    tr.addEventListener('mouseup', cancel);
+    tr.addEventListener('mouseleave', cancel);
+
+    tr.addEventListener('click', e => {
+      if (state.selMode) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleSel(tr.dataset.key);
+      }
+    }, true);
+  });
+}
+
+/* ---------------- bulk edit ---------------- */
+
+const BULK_FIELDS = ['Hall Number','Brand','Model','RAM','Hard Disk Type','Hard Disk Capacity','Condition','Used By','Remarks'];
+
+function openBulkEdit(){
+  const n = state.sel.length;
+  if (!n) return;
+
+  const body = $('bulkBody');
+  body.innerHTML = BULK_FIELDS.map(k => {
+    const opts = ['<option value="">— leave unchanged —</option>']
+      .concat(optionsFor(k).map(o => '<option value="' + esc(o) + '">' + esc(o) + '</option>'))
+      .concat(['<option value="__clear__">— clear this field —</option>']);
+    return '<div class="bulkrow"><label>' + esc(k) + '</label>' +
+      '<select data-bulk="' + esc(k) + '">' + opts.join('') + '</select></div>';
+  }).join('');
+
+  $('bulkTitle').textContent = 'Edit ' + n + ' entr' + (n === 1 ? 'y' : 'ies');
+  $('bulkSub').textContent = 'Only the fields you set here are changed.';
+  $('bulkBg').classList.add('open');
+}
+
+async function applyBulkEdit(){
+  const changes = {};
+  document.querySelectorAll('#bulkBody select[data-bulk]').forEach(sel => {
+    if (!sel.value) return;
+    changes[sel.dataset.bulk] = sel.value === '__clear__' ? '' : sel.value;
+  });
+
+  if (!Object.keys(changes).length) { toast('Nothing to change', 'warn'); return; }
+
+  const btn = $('bulkApply');
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+
+  const matches = selectedRows().map(r => ({ 'Serial Number': r['Serial Number'], Timestamp: r.Timestamp }));
+  const res = await sendToSheet({ action: 'bulkUpdate', matches: matches, changes: changes });
+
+  if (!res.sent) {
+    btn.disabled = false; btn.textContent = 'Apply to ' + matches.length;
+    toast('Could not reach the sheet', 'warn');
+    return;
+  }
+
+  // reflect it locally straight away, then confirm from the sheet
+  selectedRows().forEach(r => Object.keys(changes).forEach(k => r[k] = changes[k]));
+
+  const chk = await verifySheet(() => true);
+
+  btn.disabled = false;
+  btn.textContent = 'Apply to ' + matches.length;
+  $('bulkBg').classList.remove('open');
+  state.selMode = false;
+  state.sel = [];
+  rerender();
+  toast(chk.confirmed ? 'Updated ' + matches.length + ' entr' + (matches.length === 1 ? 'y' : 'ies') : 'Updated locally — sheet not confirmed', chk.confirmed ? 'ok' : 'warn');
+}
+
+/* ---------------- recycle bin ---------------- */
+
+async function loadBin(){
+  try {
+    const r = await fetch(SHEET_URL + (SHEET_URL.indexOf('?') >= 0 ? '&' : '?') + 'bin=1', { cache: 'no-store' });
+    const d = await r.json();
+    state.bin = d.binRows || [];
+    state.retention = d.retention || 30;
+    return true;
+  } catch (e) { return false; }
+}
+
+async function restoreFromBin(row){
+  toast('Restoring…');
+  const res = await sendToSheet({
+    action: 'restore',
+    match: { 'Serial Number': row['Serial Number'], 'Original Timestamp': row['Original Timestamp'] }
+  });
+  if (!res.sent) { toast('Could not reach the sheet', 'warn'); return; }
+  await loadBin();
+  await loadFromSheet();
+  rerender();
+  toast('Restored ' + (row['Serial Number'] || ''), 'ok');
+}
+
+async function purgeBin(){
+  const res = await sendToSheet({ action: 'purge' });
+  if (!res.sent) { toast('Could not reach the sheet', 'warn'); return; }
+  await loadBin();
+  rerender();
+  toast('Bin emptied', 'ok');
+}
+
+async function setRetention(days){
+  const n = parseInt(days, 10);
+  if (!n || n < 1 || n > 365) { toast('Enter 1–365 days', 'warn'); return; }
+  const res = await sendToSheet({ action: 'setRetention', days: n });
+  if (!res.sent) { toast('Could not reach the sheet', 'warn'); return; }
+  state.retention = n;
+  rerender();
+  toast('Deleted entries kept for ' + n + ' days', 'ok');
+}
+
 /* ---------------- the "Other…" dialog ---------------- */
 let otherCb = null;
 
@@ -1894,7 +2153,7 @@ function saveEdit(){
    Layouts — one set of views, five app shells
    ============================================================ */
 let layout = 'A';
-const BUILD = 'build v27 · 5 Dec';
+const BUILD = 'build v28 · 5 Dec';
 
 const NAV = {
   A: [
@@ -1993,10 +2252,13 @@ function renderHome(){
 
     '<div class="toolbar">' +
       '<input type="search" id="lq" placeholder="Search serial or host…" value="' + esc(state.query) + '">' +
+      '<button class="binchip" id="openBin" title="Recycle bin">🗑<span id="binCount">' +
+        (state.bin && state.bin.length ? state.bin.length : '') + '</span></button>' +
     '</div>' +
     filterBar() +
 
     '<div class="tablewrap"><table><thead><tr>' +
+      (state.selMode ? '<th class="pick"></th>' : '') +
       ['Timestamp|Time','Hall Number|Hall','Serial Number|Serial','Host Name|Host','Condition|Status','_|']
         .map(p => { const [k,l] = p.split('|');
           if (k === '_') return '<th></th>';
@@ -2004,14 +2266,20 @@ function renderHome(){
             (state.sortKey===k ? '<span class="ar">' + (state.sortDir===1?'▲':'▼') + '</span>' : '') + '</th>'; }).join('') +
       '</tr></thead><tbody>' +
       (rows.length
-        ? rows.map(x => '<tr data-open="' + x.i + '">' +
-            '<td class="mono dim">' + timeOf(x.r) + '</td>' +
-            '<td>' + esc(x.r['Hall Number']||'—') + '</td>' +
-            '<td class="mono strong">' + esc(x.r['Serial Number']) + '</td>' +
-            '<td class="mono dim">' + esc(x.r['Host Name']||'—') + '</td>' +
-            '<td>' + condHtml(x.r.Condition) + '</td>' +
-            '<td class="chev">›</td></tr>').join('')
-        : '<tr><td colspan="6" class="emptytd">Nothing matches those filters.</td></tr>') +
+        ? rows.map(x => {
+            const key = rowKey(x.r);
+            const on = state.sel.indexOf(key) >= 0;
+            return '<tr data-open="' + x.i + '" data-key="' + esc(key) + '"' +
+              (on ? ' class="picked"' : '') + '>' +
+              (state.selMode ? '<td class="pick"><span class="box' + (on ? ' on' : '') + '"></span></td>' : '') +
+              '<td class="mono dim">' + timeOf(x.r) + '</td>' +
+              '<td>' + esc(x.r['Hall Number']||'—') + '</td>' +
+              '<td class="mono strong">' + esc(x.r['Serial Number']) + '</td>' +
+              '<td class="mono dim">' + esc(x.r['Host Name']||'—') + '</td>' +
+              '<td>' + condHtml(x.r.Condition) + '</td>' +
+              '<td class="chev">' + (state.selMode ? '' : '›') + '</td></tr>';
+          }).join('')
+        : '<tr><td colspan="' + (state.selMode ? 7 : 6) + '" class="emptytd">Nothing matches those filters.</td></tr>') +
       '</tbody></table></div>' +
     '<p class="build">' + BUILD + '</p>' +
   '</div>';
@@ -2082,6 +2350,44 @@ function renderOnePage(){
   '</div>';
 }
 
+function renderBin(){
+  const rows = state.bin || [];
+  return '<div class="binview">' +
+    '<div class="bhead">' +
+      '<button class="backbtn" id="binBack">‹ Records</button>' +
+      '<h2>Recycle bin</h2>' +
+      '<span class="bcnt">' + rows.length + '</span>' +
+    '</div>' +
+
+    '<div class="retrow">' +
+      '<label>Keep deleted entries for</label>' +
+      '<div class="retctl">' +
+        '<input type="number" id="retDays" min="1" max="365" value="' + (state.retention || 30) + '">' +
+        '<span>days</span>' +
+        '<button class="chip" id="retSave">Save</button>' +
+      '</div>' +
+    '</div>' +
+
+    (rows.length
+      ? '<div class="binlist">' + rows.map((r, i) =>
+          '<div class="binrow">' +
+            '<div class="bininfo">' +
+              '<span class="bsn">' + esc(r['Serial Number'] || '—') + '</span>' +
+              '<span class="bhost">' + esc(r['Host Name'] || '—') + '</span>' +
+              '<span class="bmeta">' + esc(r['Hall Number'] || '—') + ' · deleted ' + esc((r['Deleted At'] || '').split(' ')[0]) + '</span>' +
+            '</div>' +
+            '<div class="binact">' +
+              '<span class="bdays">' + (r._daysLeft === 0 ? 'today' : r._daysLeft + 'd') + '</span>' +
+              '<button class="chip" data-restore="' + i + '">Restore</button>' +
+            '</div>' +
+          '</div>').join('') + '</div>'
+      : '<p class="binempty">Nothing deleted yet. Entries you remove from Records wait here until they expire.</p>') +
+
+    (rows.length ? '<button class="dangerfull" id="binPurge">Empty the bin now</button>' : '') +
+    '<p class="build">' + BUILD + '</p>' +
+  '</div>';
+}
+
 function renderHomeTable(){
   const rows = filtered();
   return '<div class="toolbar" style="margin-top:14px">' +
@@ -2090,6 +2396,7 @@ function renderHomeTable(){
         rows.length + ' of ' + state.rows.length + '</span>' +
     '</div>' +
     '<div class="tablewrap"><table><thead><tr>' +
+      (state.selMode ? '<th class="pick"></th>' : '') +
       ['Timestamp|Time','Hall Number|Hall','Serial Number|Serial','Host Name|Host','Condition|Status','_|']
         .map(p => { const [k,l] = p.split('|');
           if (k === '_') return '<th></th>';
@@ -2254,7 +2561,11 @@ $('lvClose').onclick = closeLists;
 
 /* ---------------- dispatch ---------------- */
 function viewHtml(){
-  if (layout === 'B') return state.view === 'form' ? renderForm() : renderHome();
+  if (layout === 'B') {
+    if (state.view === 'form') return renderForm();
+    if (state.view === 'bin') return renderBin();
+    return renderHome();
+  }
   if (layout === 'F') return renderCards();
   if (layout === 'G') return state.view === 'form' ? renderForm() : renderSegmented();
   if (layout === 'H') {
@@ -2340,11 +2651,48 @@ function rerender(){
   const root = currentRoot();
   if (root) root.innerHTML = '<div class="fade">' + html + '</div>';
   if (layout === 'B') {
-    $('cntB').textContent = state.rows.length + ' records';
-
+    $('cntB').textContent = state.selMode
+      ? state.sel.length + ' selected'
+      : state.rows.length + ' records';
+    $('cntB').classList.toggle('sel', !!state.selMode);
   }
   if (layout === 'F') {
     $('cntF').textContent = state.rows.length + ' records';
+  }
+
+  // rows need long-press before anything else claims the tap
+  if (layout === 'B') {
+    const tb = document.querySelector('#mainB tbody');
+    if (tb) wireLongPress(tb.parentNode);
+
+    // bulk-edit and bin controls are rebuilt on every paint
+    if ($('selEdit')) $('selEdit').onclick = openBulkEdit;
+    if ($('selCancel')) $('selCancel').onclick = () => selMode(false);
+    if ($('selDelete')) $('selDelete').onclick = deleteSelected;
+    if ($('bulkClose')) $('bulkClose').onclick = () => $('bulkBg').classList.remove('open');
+    if ($('bulkCancel')) $('bulkCancel').onclick = () => $('bulkBg').classList.remove('open');
+    if ($('bulkApply')) $('bulkApply').onclick = applyBulkEdit;
+    if ($('openBin')) $('openBin').onclick = async () => {
+      await loadBin();
+      state.view = 'bin';
+      rerender();
+    };
+    if ($('binBack')) $('binBack').onclick = () => { state.view = 'home'; rerender(); };
+    if ($('retSave')) $('retSave').onclick = () => setRetention($('retDays').value);
+    if ($('binPurge')) $('binPurge').onclick = purgeBin;
+    document.querySelectorAll('[data-restore]').forEach(b => {
+      b.onclick = () => restoreFromBin(state.bin[+b.dataset.restore]);
+    });
+
+    const bar = $('selBar');
+    if (bar) {
+      if (state.selMode && state.sel.length) {
+        bar.classList.add('on');
+        $('selCount').textContent = state.sel.length + ' selected';
+      } else {
+        bar.classList.remove('on');
+      }
+    }
   }
   if (layout === 'H') {
     $('cntH').textContent = state.rows.length + ' records';
@@ -2610,6 +2958,31 @@ document.addEventListener('keydown', e => {
   if ($('fdw').classList.contains('open')) { closeFormDrawer(); return; }
   if ($('ebg').classList.contains('open')) requestClose();
 });
+
+/* delete every selected row, one request per row so a failure is isolated */
+async function deleteSelected(){
+  const rows = selectedRows();
+  if (!rows.length) return;
+
+  const btn = $('selDelete');
+  btn.disabled = true;
+  btn.textContent = 'Deleting…';
+
+  let done = 0, failed = 0;
+  for (const r of rows) {
+    const res = await sendToSheet({ action: 'delete', match: { 'Serial Number': r['Serial Number'], Timestamp: r.Timestamp } });
+    if (res.sent) { done++; state.rows = state.rows.filter(x => rowKey(x) !== rowKey(r)); }
+    else failed++;
+  }
+
+  state.selMode = false;
+  state.sel = [];
+  btn.disabled = false;
+  btn.textContent = 'Delete';
+  await loadBin();
+  rerender();
+  toast(done + ' moved to the bin' + (failed ? ', ' + failed + ' failed' : ''), failed ? 'warn' : 'ok');
+}
 
 /* after a new entry is saved, show it */
 window.__onSaved = () => {
