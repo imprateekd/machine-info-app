@@ -1132,6 +1132,42 @@ function saveCustomOptions(){
 }
 
 loadCustomOptions();
+loadRemoteOptions();
+
+/* The form is the shared source of truth: whatever choices it holds are
+   merged in on every load, so a value added on one phone reaches all of them. */
+const REMOTE_KEY = 'invmgmt.remoteOptions.v1';
+
+function mergeRemoteOptions(map){
+  if (!map || typeof map !== 'object') return false;
+  let changed = false;
+
+  Object.keys(map).forEach(k => {
+    const incoming = map[k] || [];
+    if (!incoming.length) return;
+    if (!OPTIONS[k]) OPTIONS[k] = [];
+    incoming.forEach(v => {
+      const val = String(v || '').trim();
+      if (!val) return;
+      if (!OPTIONS[k].some(o => o.toLowerCase() === val.toLowerCase())) {
+        OPTIONS[k].push(val);
+        changed = true;
+      }
+    });
+  });
+
+  if (changed) {
+    try { localStorage.setItem(REMOTE_KEY, JSON.stringify(map)); } catch (e) { }
+  }
+  return changed;
+}
+
+function loadRemoteOptions(){
+  try {
+    const saved = JSON.parse(localStorage.getItem(REMOTE_KEY) || 'null');
+    if (saved) mergeRemoteOptions(saved);
+  } catch (e) { }
+}
 
 function addOption(key, value){
   const v = normalise(key, value);
@@ -1222,9 +1258,16 @@ async function loadFromSheet(){
     const data = await res.json();
     if (data.error) throw new Error(data.error);
     const rows = data.rows || [];
+
+    // whatever choices the form holds now become everyone's dropdowns
+    const added = mergeRemoteOptions(data.options);
+    if (data.retention) state.retention = data.retention;
+    if (typeof data.binCount === 'number') state.binCount = data.binCount;
+
     if (rows.length) {
       state.rows = rows;
       liveStatus = 'live';
+      if (added && typeof rerender === 'function') setTimeout(() => rerender(), 0);
       return true;
     }
     liveStatus = 'live';
@@ -1552,14 +1595,15 @@ function formFields(){
             '<textarea id="' + id + '" data-key="Remarks" rows="2" placeholder="Optional"></textarea>' +
             '<div class="fhint" data-hint="' + id + '"></div></div>';
         }
-        const isBase = !!BASE[k];
+        // a field is a dropdown whenever there is anything to choose from -
+        // base list, a value added here, or a choice the form reports. Using
+        // only BASE[k] meant Model could never grow a list.
+        const hasList = optionsFor(k).length > 0;
         const required = false;   // no field is compulsory
-        return '<div class="fld' + (isBase ? '' : '') + '"><label>' + esc(k) +
-          (required ? ' <span class="req">*</span>' : '') + '</label>' +
-          (isBase
+        return '<div class="fld"><label>' + esc(k) + '</label>' +
+          (hasList
             ? comboHtml(k, '', 'new_')
-            : '<input type="text" id="' + id + '" data-key="' + esc(k) + '" autocomplete="off" placeholder="' +
-              (required ? 'Required' : 'Optional') + '">') +
+            : '<input type="text" id="' + id + '" data-key="' + esc(k) + '" autocomplete="off" placeholder="Optional">') +
           '<div class="fhint" data-hint="' + id + '"></div></div>';
       }).join('') +
     '</div></section>').join('');
@@ -2153,7 +2197,7 @@ function saveEdit(){
    Layouts — one set of views, five app shells
    ============================================================ */
 let layout = 'A';
-const BUILD = 'build v28 · 5 Dec';
+const BUILD = 'build v29 · 5 Dec';
 
 const NAV = {
   A: [
