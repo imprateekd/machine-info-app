@@ -763,24 +763,28 @@
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
 
   .lcols{position:absolute;inset:-30px 0;display:flex;justify-content:space-around;
-    opacity:.20;pointer-events:none;
-    mask-image:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);
-    -webkit-mask-image:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent)}
-  .lcol{display:flex;flex-direction:column;gap:9px;width:19%;align-self:flex-start;
-    animation:lfall 5s linear infinite}
-  .lcol:nth-child(2){animation-delay:.8s}
-  .lcol:nth-child(3){animation-delay:1.6s}
-  .lcol:nth-child(4){animation-delay:.4s}
-  .lcol i{display:block;height:6px;border-radius:3px;background:rgba(95,207,138,.55)}
+    opacity:.34;pointer-events:none;filter:blur(1.4px);
+    mask-image:linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent);
+    -webkit-mask-image:linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent)}
+  .lcol{font-family:var(--mono);font-size:9px;line-height:1.85;white-space:pre;
+    align-self:flex-start;color:rgba(95,207,138,.55);
+    animation:lfall 6s linear infinite}
+  .lcol:nth-child(2){animation-delay:1.1s}
+  .lcol:nth-child(3){animation-delay:2.2s}
+  .lcol:nth-child(4){animation-delay:.55s}
   @keyframes lfall{from{transform:translateY(-50%)}to{transform:translateY(0)}}
 
   .llist{position:relative;width:100%;max-width:290px;height:184px;overflow:hidden;
     background:rgba(8,11,9,.72);border:1px solid var(--line);border-radius:11px;padding:6px 10px;z-index:2}
   .lrows{animation:lup 16s linear infinite}
   @keyframes lup{from{transform:translateY(0)}to{transform:translateY(-50%)}}
-  .lrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(180,220,195,.05)}
-  .lrow span{display:block;height:7px;border-radius:3px;background:rgba(180,220,195,.13)}
-  .lrow .la{width:66px} .lrow .lb{flex:1} .lrow .lc{width:40px}
+  .lrow{display:flex;align-items:center;gap:8px;padding:6px 0;
+    border-bottom:1px solid rgba(180,220,195,.05);
+    font-family:var(--mono);font-size:9.5px;color:rgba(180,220,195,.26);
+    filter:blur(.5px)}
+  .lrow .la{width:70px;color:rgba(180,220,195,.4)}
+  .lrow .lb{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lrow .lc{width:40px;text-align:right;color:rgba(180,220,195,.3)}
 
   .lband{position:absolute;left:-8px;right:-8px;height:30px;border-radius:5px;z-index:3;
     background:linear-gradient(180deg,transparent,rgba(95,207,138,.18),transparent);
@@ -1186,6 +1190,33 @@ loadRemoteOptions();
 const LIST_FIELDS = ['Hall Number', 'Brand', 'Model', 'RAM', 'Hard Disk Type',
   'Hard Disk Capacity', 'Condition', 'Used By'];
 
+/* the rows from the last successful load - the loading screen draws these */
+const CACHE_KEY = 'invmgmt.cache.v1';
+
+function saveRowCache(rows){
+  try {
+    const slim = (rows || []).slice(0, 40).map(r => ({
+      s: r['Serial Number'] || '',
+      h: r['Host Name'] || '',
+      n: r['Hall Number'] || ''
+    })).filter(r => r.s || r.h);
+    if (slim.length) localStorage.setItem(CACHE_KEY, JSON.stringify(slim));
+  } catch (e) { }
+}
+
+function cachedRows(){
+  try {
+    const v = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if (v && v.length) return v;
+  } catch (e) { }
+  // never loaded before: fall back to the bundled sample so it is not blank
+  return (typeof ROWS !== 'undefined' ? ROWS : []).slice(0, 40).map(r => ({
+    s: r['Serial Number'] || '',
+    h: r['Host Name'] || '',
+    n: r['Hall Number'] || ''
+  })).filter(r => r.s || r.h);
+}
+
 function deriveOptions(rows){
   const map = {};
   LIST_FIELDS.forEach(k => {
@@ -1332,6 +1363,7 @@ async function loadFromSheet(){
     if (typeof data.binCount === 'number') state.binCount = data.binCount;
 
     state.rows = rows;              // an empty sheet is still a successful read
+    saveRowCache(rows);
     liveStatus = 'live';
     if (added && typeof rerender === 'function') setTimeout(() => rerender(), 0);
     return true;
@@ -2305,7 +2337,7 @@ function saveEdit(){
    Layouts — one set of views, five app shells
    ============================================================ */
 let layout = 'A';
-const BUILD = 'build v34 · 6 Dec';
+const BUILD = 'build v35 · 6 Dec';
 
 const NAV = {
   A: [
@@ -2380,23 +2412,33 @@ function analyticsPanels(){
 
 /* ---------------- merged home: counters + records in one scroll ---------------- */
 function renderLoading(){
-  // Columns drift behind, the list drifts in front, a band sweeps over it.
-  // Bars rather than fake serials: at this point nothing is known yet.
-  // duplicated so the -50% loop is seamless; the column is only as tall as
-  // its own content (align-self:flex-start) or -50% would push it off screen
-  const bars = (n) => Array.from({ length: n }, (_, i) =>
-    '<i style="width:' + (48 + (i * 17) % 38) + '%"></i>').join('');
-  const col = () => bars(14) + bars(14);
+  // Real values, from the last load - the columns behind are blurred so they
+  // read as texture, the list in front is faded so it does not compete.
+  const src = cachedRows();
+  const pick = (i) => src[i % src.length] || { s: '', h: '', n: '' };
 
-  const rows = Array.from({ length: 9 }, () =>
-    '<div class="lrow"><span class="la"></span><span class="lb"></span><span class="lc"></span></div>').join('');
+  const colText = (offset) => {
+    let out = '';
+    for (let i = 0; i < 9; i++) {
+      const r = pick(offset + i * 3);
+      out += (r.s || '—') + '\n' + (r.h || '—') + '\n' + (r.n || '—') + '\n';
+    }
+    return out + out;
+  };
+
+  const rows = Array.from({ length: 9 }, (_, i) => {
+    const r = pick(i);
+    return '<div class="lrow"><span class="la">' + esc(r.s || '—') + '</span>' +
+      '<span class="lb">' + esc(r.h || '—') + '</span>' +
+      '<span class="lc">' + esc(r.n || '—') + '</span></div>';
+  }).join('');
 
   return '<div class="loadingview">' +
     '<div class="lcols">' +
-      '<div class="lcol">' + col() + '</div>' +
-      '<div class="lcol">' + col() + '</div>' +
-      '<div class="lcol">' + col() + '</div>' +
-      '<div class="lcol">' + col() + '</div>' +
+      '<div class="lcol">' + esc(colText(0)) + '</div>' +
+      '<div class="lcol">' + esc(colText(4)) + '</div>' +
+      '<div class="lcol">' + esc(colText(8)) + '</div>' +
+      '<div class="lcol">' + esc(colText(12)) + '</div>' +
     '</div>' +
     '<div class="llist">' +
       '<div class="lband"></div>' +
