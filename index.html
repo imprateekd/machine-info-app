@@ -96,6 +96,15 @@
   .app.B.on{display:flex;flex-direction:column;height:calc(100vh - var(--top));background:var(--bg)}
   .B .top{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);
     background:rgba(9,13,10,.9);backdrop-filter:blur(10px)}
+  /* the wordmark arrives letter by letter, flipping up on its baseline */
+  .B .lockup{perspective:240px}
+  .B .lockup .nm span{display:inline-block;opacity:0;transform:rotateX(-92deg);
+    transform-origin:50% 100%;animation:titlereveal .5s cubic-bezier(.2,.9,.3,1) forwards}
+  @keyframes titlereveal{to{opacity:1;transform:rotateX(0)}}
+  @media(prefers-reduced-motion:reduce){
+    .B .lockup .nm span{animation:none;opacity:1;transform:none}
+  }
+
   /* the app mark: a monitor that ticks itself off */
   .mark svg{width:16px;height:16px;overflow:visible;display:block}
   .mark svg rect,.mark svg path{fill:none;stroke:var(--green);stroke-width:1.8;stroke-linecap:round;
@@ -1832,7 +1841,7 @@ function saveEdit(){
    Layouts — one set of views, five app shells
    ============================================================ */
 let layout = 'A';
-const BUILD = 'build v25 · 5 Dec';
+const BUILD = 'build v26 · 5 Dec';
 
 const NAV = {
   A: [
@@ -2573,11 +2582,23 @@ window.__onSaved = () => {
 document.querySelectorAll('[data-insights]').forEach(b => b.onclick = openInsights);
 
 /* ---------------- boot ---------------- */
+/* split the header wordmark into letters so it can flip in */
+function animateBrand(){
+  document.querySelectorAll('#appB .lockup .nm').forEach(nm => {
+    const text = nm.textContent.trim();
+    if (!text || nm.dataset.split === '1') return;
+    nm.dataset.split = '1';
+    nm.innerHTML = [...text].map((ch, i) =>
+      `<span style="animation-delay:${140 + i * 24}ms">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('');
+  });
+}
+
 async function boot(){
   state.rows = ROWS.map(r => Object.assign({}, r));   // snapshot until the sheet answers
   setLayout('B');
   state.view = 'home';
   rerender();
+  animateBrand();
 
   const ok = await loadFromSheet();
   if (ok) rerender();
