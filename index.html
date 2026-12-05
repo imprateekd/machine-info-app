@@ -102,9 +102,11 @@
   .B .top .cnt{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
   .B .body{flex:1;overflow:auto;padding:16px 14px 96px}
   .B .kpis{grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
-  .B .kpi{padding:12px 13px}
-  .B .kpi .v{font-size:21px}
-  .B .kpi .l{font-size:8.5px;margin-top:6px}
+  .B .kpi{padding:11px 12px}
+  .B .kpi .v{font-size:20px}
+  .B .kpi .l{font-size:8px;margin-top:5px}
+  .B .vhead h2{font-size:18px}
+  .B .vhead p{font-size:11.5px}
   .B .quality{margin-bottom:10px;padding:10px 12px}
   .B .toolbar{margin-bottom:8px}
   .B .tablewrap{border-radius:11px}
@@ -132,7 +134,18 @@
   .insttl{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;
     color:var(--faint);margin:0 0 12px;font-weight:500}
   .insgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}
-  @media(max-width:560px){ .insgrid{grid-template-columns:1fr;gap:13px} }
+  /* Two narrow columns still fit on a phone. Collapsing to one stacked five
+     sections and pushed the records right off the first screen. */
+  @media(max-width:560px){
+    .insgrid{grid-template-columns:1fr 1fr;gap:11px 14px}
+    .inscell .brow{margin-bottom:5px;font-size:10.5px}
+    .inscell .brow .nm{width:52px;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .inscell .brow .ct{width:18px;font-size:9.5px}
+    .inscell h4{font-size:8px;margin-bottom:6px}
+    .inspane{padding:12px 12px}
+    .insttl{margin-bottom:9px}
+  }
+  @media(max-width:330px){ .insgrid{grid-template-columns:1fr} }
   .inscell h4{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;
     color:var(--faint);margin:0 0 8px;font-weight:500}
   .inscell .brow{margin-bottom:7px;font-size:11.5px}
@@ -1844,10 +1857,9 @@ function renderHome(){
   const pct = completeness();
   const rows = filtered();
 
+  // no title block here: the app header already names it, and the counters
+  // below repeat the same numbers - it was pushing the first record off screen
   return '<div class="homeview">' +
-    '<div class="vhead"><h2>Inventory</h2><p>' + state.rows.length + ' machines · ' +
-      halls.length + ' halls · ' + pct + '% filled</p></div>' +
-
     '<div class="kpis">' +
       '<div class="kpi"><div class="v">' + state.rows.length + '</div><div class="l">Systems</div></div>' +
       '<div class="kpi"><div class="v g">' + working + '</div><div class="l">Working</div></div>' +

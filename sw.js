@@ -1,7 +1,7 @@
 /* Inventory Management — cache policy
    The page itself is always fetched from the network so a new build appears
    immediately. Only the shell assets are cached, for installability. */
-const CACHE = 'invmgmt-v19';
+const CACHE = 'invmgmt-v20';
 const SHELL = ['./manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
