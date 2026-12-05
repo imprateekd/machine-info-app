@@ -758,18 +758,47 @@
 
   @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
-  /* first paint: placeholders, not the bundled demo rows */
-  .loadingview{padding:14px}
-  .lkpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-  .lkpi{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:16px 12px}
-  .lbar{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:14px 12px;margin-bottom:10px}
-  .lpane{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:14px 12px}
-  .lskel{height:10px;border-radius:4px;margin-bottom:9px;
-    background:linear-gradient(90deg,#131b16 25%,#1b2620 50%,#131b16 75%);
-    background-size:200% 100%;animation:lshimmer 1.3s linear infinite}
-  @keyframes lshimmer{to{background-position:-200% 0}}
-  .lmsg{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
-    color:var(--faint);text-align:center;margin-top:16px}
+  /* first paint: columns drifting behind, the list drifting in front */
+  .loadingview{position:relative;padding:26px 16px 30px;min-height:420px;overflow:hidden;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
+
+  .lcols{position:absolute;inset:-30px 0;display:flex;justify-content:space-around;
+    opacity:.20;pointer-events:none;
+    mask-image:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);
+    -webkit-mask-image:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent)}
+  .lcol{display:flex;flex-direction:column;gap:9px;width:19%;align-self:flex-start;
+    animation:lfall 5s linear infinite}
+  .lcol:nth-child(2){animation-delay:.8s}
+  .lcol:nth-child(3){animation-delay:1.6s}
+  .lcol:nth-child(4){animation-delay:.4s}
+  .lcol i{display:block;height:6px;border-radius:3px;background:rgba(95,207,138,.55)}
+  @keyframes lfall{from{transform:translateY(-50%)}to{transform:translateY(0)}}
+
+  .llist{position:relative;width:100%;max-width:290px;height:184px;overflow:hidden;
+    background:rgba(8,11,9,.72);border:1px solid var(--line);border-radius:11px;padding:6px 10px;z-index:2}
+  .lrows{animation:lup 16s linear infinite}
+  @keyframes lup{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+  .lrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(180,220,195,.05)}
+  .lrow span{display:block;height:7px;border-radius:3px;background:rgba(180,220,195,.13)}
+  .lrow .la{width:66px} .lrow .lb{flex:1} .lrow .lc{width:40px}
+
+  .lband{position:absolute;left:-8px;right:-8px;height:30px;border-radius:5px;z-index:3;
+    background:linear-gradient(180deg,transparent,rgba(95,207,138,.18),transparent);
+    border-top:1px solid rgba(95,207,138,.35);border-bottom:1px solid rgba(95,207,138,.16);
+    animation:lband 2.8s ease-in-out infinite}
+  @keyframes lband{0%{top:-12px}50%{top:calc(100% - 20px)}100%{top:-12px}}
+
+  .llbl{position:relative;z-index:2;font-family:var(--mono);font-size:10px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--green);display:flex;align-items:center;gap:2px}
+  .ldots i{display:inline-block;width:3px;height:3px;border-radius:50%;background:var(--green);
+    margin-left:4px;opacity:.3;animation:ldot 1.2s ease-in-out infinite}
+  .ldots i:nth-child(2){animation-delay:.18s}
+  .ldots i:nth-child(3){animation-delay:.36s}
+  @keyframes ldot{0%,100%{opacity:.3;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+
+  @media(prefers-reduced-motion:reduce){
+    .lcol,.lrows,.lband,.ldots i{animation:none}
+  }
 
   /* selection */
   .B table th.pick, .B table td.pick{width:30px;padding-right:0}
@@ -2276,7 +2305,7 @@ function saveEdit(){
    Layouts — one set of views, five app shells
    ============================================================ */
 let layout = 'A';
-const BUILD = 'build v33 · 6 Dec';
+const BUILD = 'build v34 · 6 Dec';
 
 const NAV = {
   A: [
@@ -2351,17 +2380,31 @@ function analyticsPanels(){
 
 /* ---------------- merged home: counters + records in one scroll ---------------- */
 function renderLoading(){
-  const sk = (w) => '<div class="lskel" style="width:' + w + '%"></div>';
+  // Columns drift behind, the list drifts in front, a band sweeps over it.
+  // Bars rather than fake serials: at this point nothing is known yet.
+  // duplicated so the -50% loop is seamless; the column is only as tall as
+  // its own content (align-self:flex-start) or -50% would push it off screen
+  const bars = (n) => Array.from({ length: n }, (_, i) =>
+    '<i style="width:' + (48 + (i * 17) % 38) + '%"></i>').join('');
+  const col = () => bars(14) + bars(14);
+
+  const rows = Array.from({ length: 9 }, () =>
+    '<div class="lrow"><span class="la"></span><span class="lb"></span><span class="lc"></span></div>').join('');
+
   return '<div class="loadingview">' +
-    '<div class="lkpis">' +
-      '<div class="lkpi">' + sk(45) + '</div>' +
-      '<div class="lkpi">' + sk(45) + '</div>' +
-      '<div class="lkpi">' + sk(45) + '</div>' +
-      '<div class="lkpi">' + sk(45) + '</div>' +
+    '<div class="lcols">' +
+      '<div class="lcol">' + col() + '</div>' +
+      '<div class="lcol">' + col() + '</div>' +
+      '<div class="lcol">' + col() + '</div>' +
+      '<div class="lcol">' + col() + '</div>' +
     '</div>' +
-    '<div class="lbar">' + sk(100) + '</div>' +
-    '<div class="lpane">' + sk(60) + sk(80) + sk(50) + '</div>' +
-    '<p class="lmsg">Reading the sheet…</p>' +
+    '<div class="llist">' +
+      '<div class="lband"></div>' +
+      '<div class="lrows">' + rows + rows + '</div>' +
+    '</div>' +
+    '<div class="llbl">Loading Inventory' +
+      '<span class="ldots"><i></i><i></i><i></i></span>' +
+    '</div>' +
   '</div>';
 }
 
