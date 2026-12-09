@@ -1,11 +1,10 @@
 {
-  "version": "1.1.0",
-  "url": "https://github.com/imprateekd/machine-info-app/releases/download/app-v1.1.0/Inventory.Setup.exe",
-  "sha256": "68c8de6775d669629133e514ab16015e2192b9060872b094deab5699b255d437",
-  "size": 80552524,
+  "version": "1.2.0",
+  "url": "https://github.com/imprateekd/machine-info-app/releases/download/app-v1.2.0/Inventory.Setup.exe",
+  "sha256": "b02f8168c83727d027f9ba8bdcc97360134b358a7c21056080702a67ca112c28",
+  "size": 80563116,
   "notes": [
-    "Search keeps the keyboard open while you type.",
-    "The Select button now matches the rest of the toolbar.",
-    "Automatic updates: this version installs itself and reopens."
+    "Select mode now starts from the Select button, reliably.",
+    "Long press on a row no longer fights with scrolling."
   ]
 }
