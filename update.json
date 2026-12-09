@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "url": "https://github.com/imprateekd/machine-info-app/releases/download/app-v1.0.0/Inventory-Setup.exe",
+  "sha256": "65d3ca3ce44f519c06b89a88374a0c357da8facba253bc262689906c12ed4153",
+  "size": 80554949,
+  "notes": [
+    "First release with automatic updates.",
+    "Installs per user, so updates need no administrator prompt.",
+    "Records now have condition filters, a real empty state and select mode."
+  ]
+}
