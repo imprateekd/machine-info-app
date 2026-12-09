@@ -1,11 +1,11 @@
 {
-  "version": "1.0.0",
-  "url": "https://github.com/imprateekd/machine-info-app/releases/download/app-v1.0.0/Inventory.Setup.exe",
-  "sha256": "65d3ca3ce44f519c06b89a88374a0c357da8facba253bc262689906c12ed4153",
-  "size": 80554949,
+  "version": "1.1.0",
+  "url": "https://github.com/imprateekd/machine-info-app/releases/download/app-v1.1.0/Inventory.Setup.exe",
+  "sha256": "68c8de6775d669629133e514ab16015e2192b9060872b094deab5699b255d437",
+  "size": 80552524,
   "notes": [
-    "First release with automatic updates.",
-    "Installs per user, so updates need no administrator prompt.",
-    "Records now have condition filters, a real empty state and select mode."
+    "Search keeps the keyboard open while you type.",
+    "The Select button now matches the rest of the toolbar.",
+    "Automatic updates: this version installs itself and reopens."
   ]
 }
