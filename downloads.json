@@ -1,0 +1,37 @@
+{
+  "files": [
+    {
+      "id": "windows",
+      "title": "Inventory for Windows",
+      "version": "1.2.0",
+      "size": 80563116,
+      "file": "Inventory Setup.exe",
+      "url": "https://github.com/imprateekd/machine-info-app/releases/download/files/Inventory_Setup.exe",
+      "os": "Windows 10 or 11",
+      "use": "For any office PC or laptop. Installs with a shortcut and updates itself.",
+      "btn": "Download for Windows"
+    },
+    {
+      "id": "android",
+      "title": "Inventory for Android",
+      "version": "1.2.0",
+      "size": 129650,
+      "file": "Inventory.apk",
+      "url": "https://github.com/imprateekd/machine-info-app/releases/download/files/Inventory.apk",
+      "os": "Android 8 and above",
+      "use": "For counting on a phone. Allow installs from your browser when it asks.",
+      "btn": "Download for Android"
+    },
+    {
+      "id": "collector",
+      "title": "Machine Info collector",
+      "version": "",
+      "size": 297472,
+      "file": "MachineInfo.exe",
+      "url": "https://github.com/imprateekd/machine-info-app/releases/download/files/MachineInfo.exe",
+      "os": "Windows · no install",
+      "use": "Run once on a new PC. It reads serial, host, RAM and disk, then fills the form for you.",
+      "btn": "Download the collector"
+    }
+  ]
+}
