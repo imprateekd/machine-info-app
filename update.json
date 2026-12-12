@@ -1,10 +1,10 @@
 {
-  "version": "1.2.0",
-  "url": "https://github.com/imprateekd/machine-info-app/releases/download/app-v1.2.0/Inventory.Setup.exe",
-  "sha256": "b02f8168c83727d027f9ba8bdcc97360134b358a7c21056080702a67ca112c28",
-  "size": 80563116,
+  "version": "1.3.0",
+  "url": "https://github.com/imprateekd/machine-info-app/releases/download/app-v1.3.0/Inventory.Setup.exe",
+  "sha256": "739c3c2c3def4af91ebdd2e93baa472f020d28f1c2e5d05fcd205ad17dee0e70",
+  "size": 80601917,
   "notes": [
-    "Select mode now starts from the Select button, reliably.",
-    "Long press on a row no longer fights with scrolling."
+    "New Downloads sheet: Windows, Android and the collector in one place.",
+    "Select mode starts from the Select button."
   ]
 }
